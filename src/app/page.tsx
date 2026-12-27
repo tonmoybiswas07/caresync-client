@@ -2,7 +2,7 @@ import { Activity, HeartPulse } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 
 const apiBaseUrl = (
-  process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:5000"
+  process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:5001"
 ).replace(/\/+$/, "");
 const healthCheckUrl = `${apiBaseUrl}/api/health`;
 

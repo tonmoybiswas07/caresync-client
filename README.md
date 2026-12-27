@@ -10,4 +10,4 @@ npm install
 npm run dev
 ```
 
-The client runs at <http://localhost:3000> and expects the API server at `NEXT_PUBLIC_API_URL` (default `http://localhost:5000`).
+The client runs at <http://localhost:3000> and expects the API server at `NEXT_PUBLIC_API_URL` (default `http://localhost:5001`).

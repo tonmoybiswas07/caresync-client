@@ -1,7 +1,8 @@
 {
-  "name": "client",
+  "name": "@caresync/client",
   "version": "0.1.0",
   "private": true,
+  "description": "CareSync web client built with Next.js.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

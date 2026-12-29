@@ -98,11 +98,11 @@ export function PaginationControls({
   return (
     <div
       className={cn(
-        "flex flex-col items-center gap-3 sm:flex-row sm:justify-between",
+        "flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap sm:justify-between",
         className,
       )}
     >
-      <p className="text-sm text-muted-foreground" aria-live="polite">
+      <p className="text-sm whitespace-nowrap text-muted-foreground" aria-live="polite">
         {summary}
       </p>
 

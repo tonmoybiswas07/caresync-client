@@ -19,6 +19,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -177,14 +178,16 @@ function OverlaysPanel() {
             Dropdown menu
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuLabel>Preview actions</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => setMenuResult("First preview action selected.")}>
-              First action
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setMenuResult("Second preview action selected.")}>
-              Second action
-            </DropdownMenuItem>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Preview actions</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setMenuResult("First preview action selected.")}>
+                First action
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setMenuResult("Second preview action selected.")}>
+                Second action
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
 

@@ -2,7 +2,7 @@
 
 Next.js (App Router) frontend for **CareSync — Next-Gen Telehealth & Specialist Care Booking**.
 
-This package is the foundation stage of the frontend: routing, theme, shared UI primitives, providers, validation schemas, and a centralized API client that is wired to the real CareSync backend. Authentication, booking, payments, and dashboards are intentionally **not** implemented yet — there are no mock users, fake records, or placeholder credentials in this codebase.
+This package contains the frontend foundation and design system: routing, theme tokens, shadcn/ui primitives, shared, healthcare, form, and dashboard components, public navigation, providers, validation schemas, and a centralized API client wired to the real CareSync backend. Authentication, booking, payments, and full dashboards are intentionally **not** implemented yet — there are no mock users, fake records, or placeholder credentials in this codebase.
 
 - **Framework:** Next.js 16.5.3 (App Router, React 19, Turbopack) with Cache Components and Partial Prefetching enabled
 - **Language:** TypeScript (strict)
@@ -10,6 +10,7 @@ This package is the foundation stage of the frontend: routing, theme, shared UI 
 - **Motion:** Framer Motion (respects `prefers-reduced-motion`)
 - **Forms & validation:** React Hook Form + Zod (+ `@hookform/resolvers`)
 - **Data:** Axios (single shared instance) + Sonner for toasts
+- **Design system docs:** [`docs/design-system.md`](docs/design-system.md)
 
 > Next.js 16 has breaking changes compared to older versions. See `AGENTS.md` and the bundled docs in `node_modules/next/dist/docs/` before adding routes or layouts.
 
@@ -65,7 +66,7 @@ Root convenience scripts (`npm run dev:client`, `npm run build`, `npm run lint`,
 
 1. Start the API from `server/` (default `http://localhost:5001`). It must be configured with `MONGODB_URI`, `CORS_ORIGIN=http://localhost:3000`, and `JWT_ACCESS_SECRET` (see `server/.env.example`).
 2. Start the client with `npm run dev` and open `http://localhost:3000`.
-3. Use the **Backend connection** card on the landing page (button *Check API connection*) to call `GET /api/v1/health` through the shared API client. The check runs only on demand — it is not fired during prerender or page load.
+3. Use the **Backend connection** card on the landing page (button *Check connection*) to call `GET /api/v1/health` through the shared API client. The check runs only on demand — it is not fired during prerender or page load.
 
 The browser calls the API directly and must be allowed by the server's `CORS_ORIGIN` allow-list. Access control for protected endpoints is enforced by the backend; the client only stores and attaches the access token it is given.
 
@@ -73,49 +74,69 @@ The browser calls the API directly and must be allowed by the server's `CORS_ORI
 
 ```text
 client/
+├── docs/
+│   └── design-system.md              # Tokens, typography, components, navigation, accessibility
 ├── src/
 │   ├── app/
 │   │   ├── (public)/                 # Public route group
-│   │   │   ├── layout.tsx            # Site header + footer
-│   │   │   └── page.tsx              # Temporary setup / status landing page
-│   │   ├── (auth)/layout.tsx         # Minimal centered layout for future auth pages
+│   │   │   ├── layout.tsx            # PublicNavbar + main + PublicFooter
+│   │   │   ├── page.tsx              # Temporary setup / status landing page
+│   │   │   └── design-system/        # Dev-only component preview (404 in production)
+│   │   ├── (auth)/layout.tsx         # Minimal layout for future auth pages
 │   │   ├── (patient)/
-│   │   │   ├── layout.tsx            # Role shell (patient)
+│   │   │   ├── layout.tsx            # DashboardLayout role="patient"
 │   │   │   └── patient/page.tsx      # Placeholder workspace
 │   │   ├── (operator)/
-│   │   │   ├── layout.tsx
+│   │   │   ├── layout.tsx            # DashboardLayout role="operator"
 │   │   │   └── operator/page.tsx     # Placeholder workspace
 │   │   ├── (admin)/
-│   │   │   ├── layout.tsx
+│   │   │   ├── layout.tsx            # DashboardLayout role="admin"
 │   │   │   └── admin/page.tsx        # Placeholder workspace
-│   │   ├── layout.tsx                # Root layout: fonts, metadata, providers
+│   │   ├── layout.tsx                # Root layout: metadata, providers
 │   │   ├── loading.tsx               # Global loading UI
 │   │   ├── error.tsx                 # Route error boundary
 │   │   ├── global-error.tsx          # Root error boundary
-│   │   ├── not-found.tsx             # Custom 404
-│   │   ├── globals.css               # Tailwind v4 theme tokens
+│   │   ├── not-found.tsx             # Custom 404 with public chrome
+│   │   ├── globals.css               # Tailwind v4 tokens, font stacks, shadows, base styles
 │   │   └── icon.svg                  # Favicon
 │   ├── components/
-│   │   ├── ui/                       # shadcn/ui primitives (button, card, badge, alert, skeleton, sonner)
-│   │   ├── layout/                   # Container, site header/footer, role shell
-│   │   ├── shared/                   # Logo, API status card, portal placeholder
-│   │   └── feedback/                 # Spinner, empty state, error state
-│   ├── config/                       # env, site metadata, next/font definitions
-│   ├── constants/                    # Role metadata and route paths
+│   │   ├── ui/                       # shadcn/ui primitives (Base UI) + sonner
+│   │   ├── layout/                   # PublicNavbar, PublicFooter
+│   │   ├── dashboard/                # DashboardSidebar, DashboardHeader, DashboardLayout, MobileDashboardNavigation, Breadcrumbs
+│   │   ├── shared/                   # Logo, PageHeader, SectionHeading, FormField, StatusBadge, SearchInput, PaginationControls, ConfirmDialog, ResponsiveContainer, ApiStatusCard, PortalPlaceholder
+│   │   ├── feedback/                 # LoadingSpinner, LoadingSkeleton, EmptyState, ErrorState
+│   │   ├── healthcare/               # DoctorCard, DoctorAvatar, DoctorRating, SpecializationBadge, AppointmentStatusBadge, AppointmentCard, ConsultationFee, DashboardStatCard
+│   │   └── forms/                    # FormInput, FormPasswordInput, FormSelect, FormTextarea, SubmitButton
+│   ├── config/                       # Env validation and site metadata
+│   ├── constants/                    # Routes, role navigation, role metadata, typography, appointment display metadata
 │   ├── hooks/                        # useApiHealth
 │   ├── lib/
 │   │   ├── api/                      # Axios client, interceptors, ApiError, response guards
 │   │   ├── auth/                     # In-memory token + session-expired event store
+│   │   ├── format.ts                 # formatCurrency, formatDate, formatTime, formatTimeRange, getInitials, humanizeEnum
 │   │   └── utils.ts                  # cn() helper
-│   ├── providers/                    # AppProviders (MotionConfig, AuthProvider, Toaster)
+│   ├── providers/                    # AppProviders (MotionConfig, TooltipProvider, AuthProvider, Toaster)
 │   ├── schemas/                      # Zod schemas mirroring backend auth validation
 │   ├── services/                     # Typed API service functions (health)
-│   └── types/                        # Shared API envelope and role types
+│   └── types/                        # API envelope, role, UI, appointment, and doctor types
 ├── .env.example
 ├── components.json                   # shadcn/ui configuration
 ├── next.config.ts
 └── package.json
 ```
+
+## Design system
+
+The UI is built on a small, healthcare-focused design system. Full documentation — color tokens with contrast rationale, the typography scale, component APIs, usage examples, breakpoints, and navigation configuration — is in [`docs/design-system.md`](docs/design-system.md).
+
+- **Tokens:** `src/app/globals.css` defines the palette (`Primary #0D9488`, `Secondary #2563EB`, `Background #F8FAFC`, `Foreground #0F172A`, `Surface #FFFFFF`, `Success #16A34A`, `Warning #D97706`, `Destructive #DC2626`, `Muted #64748B`, `Border #E2E8F0`) plus accessible `-strong`, `-subtle`, and `-subtle-foreground` companions as CSS variables exposed to Tailwind v4 via `@theme inline`. Solid fills and small text use the `-strong` shades so text meets WCAG AA.
+- **Typography:** no external font requests. Sorted stacks in `@theme` prefer a locally installed Inter and fall back to system UI fonts. Shared class strings live in `src/constants/typography.ts`.
+- **Fonts removed from build:** `next/font/google` is not used, so production builds never depend on fetching fonts at build time.
+- **Components:** shadcn/ui primitives in `components/ui`, shared components in `components/shared` and `components/feedback`, presentational healthcare cards and badges in `components/healthcare`, React Hook Form field wrappers in `components/forms`, public chrome in `components/layout`, and role-aware dashboard chrome in `components/dashboard`.
+- **Navigation:** public links, auth links, footer links, and the patient / operator / admin dashboard menus are configured centrally in `src/constants/navigation.ts`; all paths live in `src/constants/routes.ts`. Navigation components perform no authentication; the API enforces access control.
+- **Dev preview:** `/design-system` renders every token and component for local inspection. It calls `notFound()` when `NODE_ENV === "production"` (returns 404 in production builds) and is noindexed. The landing page only links to it outside production.
+- **No fake data:** healthcare cards are presentational and accept typed props; the preview uses obvious placeholder labels (`Doctor name`, `Metric label`, `Sample action`), and nothing in the client contains mock patients, doctors, appointments, or credentials.
+- **Forms foundation:** React Hook Form + Zod field wrappers (`FormInput`, `FormPasswordInput`, `FormSelect`, `FormTextarea`) with accessible labels, descriptions, required indicators, error association, and a loading `SubmitButton`. No full login or registration form is implemented yet.
 
 ## API client
 
@@ -145,15 +166,18 @@ const report = await apiRequest<HealthReport>({ url: "/health", method: "GET", s
 
 ## Role architecture
 
-| Route group  | Paths                    | Current state                                            |
-| ------------ | ------------------------ | -------------------------------------------------------- |
-| `(public)`   | `/`                      | Temporary setup/status landing page                      |
-| `(auth)`     | *(none yet)*             | Layout prepared for sign-in / registration               |
-| `(patient)`  | `/patient`               | Placeholder workspace                                    |
-| `(operator)` | `/operator`              | Placeholder workspace                                    |
-| `(admin)`    | `/admin`                 | Placeholder workspace                                    |
+| Route group  | Paths                                 | Current state                                                             |
+| ------------ | ------------------------------------- | ------------------------------------------------------------------------- |
+| `(public)`   | `/`                                   | Temporary setup/status landing page (PublicNavbar + PublicFooter)         |
+| `(public)`   | `/design-system`                      | Dev-only component preview — returns 404 in production builds             |
+| `(auth)`     | *(none yet)*                          | Layout prepared for sign-in / registration                                |
+| `(patient)`  | `/patient`                            | `DashboardLayout role="patient"` + placeholder workspace                  |
+| `(operator)` | `/operator`                           | `DashboardLayout role="operator"` + placeholder workspace                 |
+| `(admin)`    | `/admin`                              | `DashboardLayout role="admin"` + placeholder workspace                    |
 
-Role-based navigation, route guards, and redirects belong to the authentication stage. Access control for data and actions always remains enforced by the backend API.
+Dashboard layouts render role-specific navigation from `DASHBOARD_NAVIGATION` (desktop sidebar from 1024px, mobile Sheet menu below it, sticky header with breadcrumbs). Future workspace routes (`/patient/appointments`, `/operator/availability`, `/admin/users`, …) are defined in `ROUTES` and render the styled 404 until their feature stages.
+
+Role-based route guards and redirects belong to the authentication stage. Access control for data and actions always remains enforced by the backend API.
 
 ## Deployment (Vercel preparation)
 
@@ -171,15 +195,23 @@ This repository does not include any live deployment URLs or credentials.
 
 Included:
 
-- Route groups, role layouts, root layout, global loading/error/404 states
-- Tailwind v4 theme tokens (medical teal primary, soft blue surfaces) and base shadcn/ui components
+- Route groups, role layouts using `DashboardLayout`, root layout, global loading/error/404 states
+- Healthcare design system: palette and status tokens, typography scale, radius/shadow/elevation, focus/hover/disabled/loading conventions
+- shadcn/ui (Base UI) primitives: Button, Input, Label, Textarea, Select, Checkbox, Radio Group, Card, Badge, Avatar, Dialog, Alert Dialog, Dropdown Menu, Sheet, Tabs, Table, Pagination, Skeleton, Separator, Tooltip, Alert
+- Shared components: Logo, ResponsiveContainer, PageHeader, SectionHeading, FormField, StatusBadge, SearchInput, PaginationControls, ConfirmDialog (no `window.confirm`), EmptyState, ErrorState, LoadingSpinner, LoadingSkeleton
+- Healthcare components: DoctorAvatar, DoctorRating, SpecializationBadge, ConsultationFee, AppointmentStatusBadge, PaymentStatusBadge, DoctorCard, AppointmentCard, DashboardStatCard
+- Navigation: PublicNavbar (desktop + mobile Sheet, active indicators), PublicFooter, DashboardSidebar, DashboardHeader, MobileDashboardNavigation, Breadcrumbs, and centralized role navigation configs
+- Forms foundation: React Hook Form + Zod field wrappers (text/email/password, select, textarea) with accessible labels/errors and a loading `SubmitButton`
+- Dev-only `/design-system` preview page (404 in production) and [`docs/design-system.md`](docs/design-system.md)
 - Centralized API client with normalized errors and in-memory JWT hooks
-- Providers: auth state foundation, Sonner toasts, Framer Motion reduced-motion config
+- Providers: auth state foundation, TooltipProvider, Sonner toasts, Framer Motion reduced-motion config
 - Zod schemas for login/register, React Hook Form + resolvers installed
-- Landing page with setup status and an on-demand backend health check
+- Landing page with setup status, foundation overview, workspace links, and an on-demand backend health check
 
 Not included yet (planned for later stages):
 
 - Sign-in, registration, password recovery, session refresh, and role-based route guards
+- Full login/registration forms
 - Patient, operator, and admin feature modules (appointments, profiles, verification, payments, etc.)
 - Persistent token storage strategy and profile fetching
+- `server/` changes (the backend was not modified in this stage)

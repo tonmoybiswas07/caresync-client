@@ -98,8 +98,9 @@ export function PortalPlaceholder({ role }: { role: UserRole }) {
               <ShieldCheck aria-hidden="true" />
               <AlertTitle>Access control stays on the backend</AlertTitle>
               <AlertDescription>
-                Sign-in and role-based access arrive with the authentication stage. This page
-                contains no patient, doctor, or appointment records, and the CareSync API rejects
+                Sign-in is available for patients, operators, and administrators. Role-based route
+                guards and workspace features arrive in later stages. This page contains no
+                patient, doctor, or appointment records, and the CareSync API rejects
                 unauthenticated requests to protected endpoints.
               </AlertDescription>
             </Alert>

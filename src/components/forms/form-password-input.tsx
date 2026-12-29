@@ -85,7 +85,7 @@ export function FormPasswordInput<TFieldValues extends FieldValues>({
             aria-label={visible ? "Hide password" : "Show password"}
             aria-pressed={visible}
             aria-controls={controlProps.id}
-            className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground focus-visible:ring-offset-card"
           >
             {visible ? (
               <EyeOff className="size-4" aria-hidden="true" />

@@ -48,7 +48,7 @@ export const PUBLIC_NAV_ITEMS: readonly NavItem[] = [
   },
 ];
 
-/** Account entry points. Authentication logic arrives in a later stage. */
+/** Account entry points shown in the public navigation. */
 export const AUTH_NAV_ITEMS = [
   { label: "Login", href: ROUTES.auth.login, icon: UserRound },
   { label: "Register", href: ROUTES.auth.register, icon: UserRound },

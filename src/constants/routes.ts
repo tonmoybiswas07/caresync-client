@@ -3,12 +3,13 @@
  *
  * Route groups map to URLs as follows:
  * - `(public)`  → `/`, `/doctors`, `/departments`, `/design-system` (dev only)
- * - `(auth)`    → `/login`, `/register` (reserved; pages arrive with the auth feature)
+ * - `(auth)`    → `/login` (implemented), `/register` (reserved for the registration stage)
  * - `(patient)` → `/patient/...`
  * - `(operator)`→ `/operator/...`
  * - `(admin)`   → `/admin/...`
  *
- * Paths other than `/` and `/design-system` are defined future destinations.
+ * Paths other than `/`, `/design-system`, `/login`, and the role workspace
+ * roots (`/patient`, `/operator`, `/admin`) are defined future destinations.
  * They are centralised here so navigation, breadcrumbs and redirects never
  * duplicate string literals.
  */

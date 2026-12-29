@@ -304,8 +304,9 @@ export default function HomePage() {
           </div>
 
           <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-            Next step: connect authentication and replace these placeholders with role-specific
-            workspaces. Actual access control always remains enforced by the CareSync API.
+            Next step: replace these workspace placeholders with role-specific features. Sign-in
+            is live for every role, and actual access control always remains enforced by the
+            CareSync API.
           </p>
         </ResponsiveContainer>
       </section>

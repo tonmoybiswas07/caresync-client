@@ -4,156 +4,174 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-heading: var(--font-plus-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
-  --color-background: var(--background);
-
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-}
-
 /*
- * CareSync light theme — white and soft blue surfaces with a medical teal-blue
- * accent. Text contrast pairs (WCAG AA):
- *   foreground / background  16.9:1     muted-foreground / background  6.7:1
- *   primary-foreground / primary  5.0:1  muted-foreground / muted      6.2:1
+ * CareSync Healthcare Design System
+ * ---------------------------------
+ * Palette and semantic tokens live here as CSS variables and are exposed to
+ * Tailwind through `@theme inline` (see `docs/design-system.md`).
+ *
+ * Contrast notes (WCAG 2.1 AA):
+ *   foreground / background              ~17:1
+ *   muted-foreground / background        4.56:1   muted-foreground / card  4.76:1
+ *   primary-foreground / primary-strong  5.47:1   (solid fills & small text use `primary-strong`)
+ *   secondary-foreground / secondary     5.17:1
+ *   destructive-foreground / destructive 4.83:1
+ *   primary / background                 3.74:1   (brand accent, icons, rings, large graphics only)
+ *
+ * The brand primary `#0D9488` is slightly below 4.5:1 with white text, so
+ * text-bearing and solid-fill surfaces use `primary-strong` (`#0F766E`).
  */
+
+/* -------------------------------------------------------------------------- */
+/* Typography & elevation (static values)                                      */
+/* -------------------------------------------------------------------------- */
+
+@theme {
+  /*
+   * No external font requests are made at build or runtime. The stack uses
+   * Inter when installed locally and otherwise falls back to the native UI
+   * font of the operating system.
+   */
+  --font-sans: "Inter", "Inter Variable", ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-heading: "Inter", "Inter Variable", ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
+
+  /* Small elevation scale for cards, popovers and sticky chrome. */
+  --shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05), 0 1px 3px 0 rgb(15 23 42 / 0.06);
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 2px 6px -1px rgb(15 23 42 / 0.06);
+  --shadow-card-hover: 0 2px 4px 0 rgb(15 23 42 / 0.05), 0 8px 20px -6px rgb(15 23 42 / 0.1);
+  --shadow-elevated: 0 8px 24px -8px rgb(15 23 42 / 0.16), 0 2px 6px -2px rgb(15 23 42 / 0.06);
+  --shadow-overlay: 0 20px 48px -16px rgb(15 23 42 / 0.28), 0 4px 12px -4px rgb(15 23 42 / 0.08);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Color tokens (light theme is the default and only shipped theme)            */
+/* -------------------------------------------------------------------------- */
+
 :root {
-  --background: oklch(0.992 0.004 230);
-  --foreground: oklch(0.22 0.035 250);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.035 250);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.035 250);
-  --primary: oklch(0.52 0.105 215);
-  --primary-foreground: oklch(0.985 0.005 210);
-  --secondary: oklch(0.955 0.02 225);
-  --secondary-foreground: oklch(0.3 0.06 235);
-  --muted: oklch(0.965 0.011 230);
-  --muted-foreground: oklch(0.47 0.03 245);
-  --accent: oklch(0.95 0.035 195);
-  --accent-foreground: oklch(0.3 0.07 210);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.91 0.015 230);
-  --input: oklch(0.91 0.015 230);
-  --ring: oklch(0.6 0.105 215);
-  --chart-1: oklch(0.6 0.11 200);
-  --chart-2: oklch(0.55 0.12 235);
-  --chart-3: oklch(0.68 0.1 180);
-  --chart-4: oklch(0.62 0.13 250);
-  --chart-5: oklch(0.5 0.08 220);
+  /* Base surfaces */
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+
+  /* Brand: teal primary */
+  --primary: #0d9488;
+  --primary-strong: #0f766e;
+  --primary-stronger: #115e59;
+  --primary-foreground: #ffffff;
+  --primary-subtle: #f0fdfa;
+  --primary-subtle-foreground: #115e59;
+
+  /* Brand: blue secondary */
+  --secondary: #2563eb;
+  --secondary-strong: #1d4ed8;
+  --secondary-foreground: #ffffff;
+  --secondary-subtle: #eff6ff;
+  --secondary-subtle-foreground: #1e40af;
+
+  /* Neutral surfaces */
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #f0fdfa;
+  --accent-foreground: #115e59;
+  --neutral-subtle: #f1f5f9;
+  --neutral-subtle-foreground: #334155;
+
+  /* Feedback */
+  --success: #16a34a;
+  --success-strong: #15803d;
+  --success-foreground: #ffffff;
+  --success-subtle: #f0fdf4;
+  --success-subtle-foreground: #166534;
+  --warning: #d97706;
+  --warning-strong: #b45309;
+  --warning-foreground: #ffffff;
+  --warning-subtle: #fffbeb;
+  --warning-subtle-foreground: #92400e;
+  --destructive: #dc2626;
+  --destructive-strong: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --destructive-subtle: #fef2f2;
+  --destructive-subtle-foreground: #991b1b;
+
+  /* Lines & focus */
+  --border: #e2e8f0;
+  --input: #64748b; /* 4.76:1 on white for accessible field boundaries */
+  --ring: #0d9488;
+
+  /* Shape */
   --radius: 0.75rem;
-  --sidebar: oklch(0.985 0.006 230);
-  --sidebar-foreground: oklch(0.22 0.035 250);
-  --sidebar-primary: oklch(0.52 0.105 215);
-  --sidebar-primary-foreground: oklch(0.985 0.005 210);
-  --sidebar-accent: oklch(0.955 0.02 225);
-  --sidebar-accent-foreground: oklch(0.3 0.06 235);
-  --sidebar-border: oklch(0.91 0.015 230);
-  --sidebar-ring: oklch(0.6 0.105 215);
 }
 
-.dark {
-  --background: oklch(0.16 0.02 250);
-  --foreground: oklch(0.97 0.005 230);
-  --card: oklch(0.21 0.025 250);
-  --card-foreground: oklch(0.97 0.005 230);
-  --popover: oklch(0.21 0.025 250);
-  --popover-foreground: oklch(0.97 0.005 230);
-  --primary: oklch(0.74 0.1 205);
-  --primary-foreground: oklch(0.17 0.03 240);
-  --secondary: oklch(0.27 0.03 245);
-  --secondary-foreground: oklch(0.97 0.005 230);
-  --muted: oklch(0.26 0.025 245);
-  --muted-foreground: oklch(0.73 0.025 235);
-  --accent: oklch(0.3 0.04 215);
-  --accent-foreground: oklch(0.95 0.02 210);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.65 0.1 205);
-  --chart-1: oklch(0.7 0.1 200);
-  --chart-2: oklch(0.68 0.12 235);
-  --chart-3: oklch(0.75 0.1 180);
-  --chart-4: oklch(0.7 0.12 250);
-  --chart-5: oklch(0.62 0.08 220);
-  --sidebar: oklch(0.19 0.02 250);
-  --sidebar-foreground: oklch(0.97 0.005 230);
-  --sidebar-primary: oklch(0.74 0.1 205);
-  --sidebar-primary-foreground: oklch(0.17 0.03 240);
-  --sidebar-accent: oklch(0.27 0.03 245);
-  --sidebar-accent-foreground: oklch(0.97 0.005 230);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.65 0.1 205);
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-stronger: var(--primary-stronger);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-subtle: var(--primary-subtle);
+  --color-primary-subtle-foreground: var(--primary-subtle-foreground);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-strong: var(--secondary-strong);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-subtle: var(--secondary-subtle);
+  --color-secondary-subtle-foreground: var(--secondary-subtle-foreground);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-neutral-subtle: var(--neutral-subtle);
+  --color-neutral-subtle-foreground: var(--neutral-subtle-foreground);
+
+  --color-success: var(--success);
+  --color-success-strong: var(--success-strong);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-subtle: var(--success-subtle);
+  --color-success-subtle-foreground: var(--success-subtle-foreground);
+  --color-warning: var(--warning);
+  --color-warning-strong: var(--warning-strong);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-subtle-foreground: var(--warning-subtle-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-strong: var(--destructive-strong);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --color-destructive-subtle-foreground: var(--destructive-subtle-foreground);
+
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.5); /* 6px */
+  --radius-md: calc(var(--radius) * 0.75); /* 9px */
+  --radius-lg: var(--radius); /* 12px */
+  --radius-xl: calc(var(--radius) * 1.33); /* 16px */
+  --radius-2xl: calc(var(--radius) * 1.66); /* 20px */
+  --radius-3xl: calc(var(--radius) * 2); /* 24px */
+  --radius-4xl: calc(var(--radius) * 2.66); /* 32px */
 }
 
-/* Soft blue hero surface with a gentle teal glow. */
-@utility bg-hero-glow {
-  background-color: var(--background);
-  background-image:
-    radial-gradient(
-      56rem 32rem at 88% -10%,
-      color-mix(in oklab, var(--primary) 16%, transparent),
-      transparent 68%
-    ),
-    radial-gradient(
-      42rem 26rem at -8% 18%,
-      color-mix(in oklab, var(--accent) 85%, transparent),
-      transparent 70%
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in oklab, var(--background) 92%, white),
-      var(--background)
-    );
-}
-
-/* Subtle clinical grid used as a decorative backdrop. */
-@utility bg-dot-grid {
-  background-image: radial-gradient(
-    color-mix(in oklab, var(--primary) 22%, transparent) 1px,
-    transparent 1px
-  );
-  background-size: 22px 22px;
-}
+/* -------------------------------------------------------------------------- */
+/* Base styles                                                                 */
+/* -------------------------------------------------------------------------- */
 
 @layer base {
   * {
@@ -162,12 +180,12 @@
 
   html {
     @apply font-sans;
-    scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
     text-rendering: optimizeLegibility;
   }
 
@@ -177,16 +195,39 @@
   h4,
   h5,
   h6 {
-    @apply font-heading text-balance;
+    @apply font-heading text-balance text-foreground;
   }
 
   ::selection {
     background-color: color-mix(in oklab, var(--primary) 22%, transparent);
   }
 
+  /* Respect users who prefer reduced motion. */
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
     }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Decorative helpers                                                          */
+/* -------------------------------------------------------------------------- */
+
+/* Subtle clinical dot grid used behind hero sections. */
+@utility bg-dot-grid {
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--primary) 16%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
 }

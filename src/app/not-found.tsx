@@ -1,9 +1,9 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, House } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Container } from "@/components/layout/container";
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
+import { PublicFooter } from "@/components/layout/public-footer";
+import { PublicNavbar } from "@/components/layout/public-navbar";
+import { ResponsiveContainer } from "@/components/shared/responsive-container";
 import { buttonVariants } from "@/components/ui/button";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/utils";
@@ -16,13 +16,13 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <div className="flex min-h-dvh flex-col">
-      <SiteHeader />
+      <PublicNavbar />
 
-      <main id="main-content" className="flex flex-1 items-center justify-center py-16">
-        <Container size="narrow">
+      <main id="main-content" className="flex flex-1 items-center justify-center py-16 sm:py-24">
+        <ResponsiveContainer size="narrow">
           <div className="flex flex-col items-center gap-6 text-center">
             <p
-              className="font-heading text-7xl font-extrabold tracking-tight text-primary sm:text-8xl"
+              className="font-heading text-7xl font-extrabold tracking-tight text-primary-strong sm:text-8xl"
               aria-hidden="true"
             >
               404
@@ -38,18 +38,24 @@ export default function NotFound() {
               </p>
             </div>
 
-            <Link
-              href={ROUTES.home}
-              className={cn(buttonVariants({ size: "lg" }), "h-11 rounded-xl px-5")}
-            >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              Back to home
-            </Link>
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row">
+              <Link href={ROUTES.home} className={cn(buttonVariants({ size: "lg" }))}>
+                <House className="size-4" aria-hidden="true" />
+                Back to home
+              </Link>
+              <Link
+                href={ROUTES.doctors}
+                className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
+              >
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                Find doctors
+              </Link>
+            </div>
           </div>
-        </Container>
+        </ResponsiveContainer>
       </main>
 
-      <SiteFooter />
+      <PublicFooter />
     </div>
   );
 }

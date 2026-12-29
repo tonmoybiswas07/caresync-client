@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CircleAlert, CircleCheck, Database, RefreshCw, Server } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
-import { Spinner } from "@/components/feedback/spinner";
+import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -43,15 +43,12 @@ export function ApiStatusCard({ className }: { className?: string }) {
 
   return (
     <Card
-      className={cn(
-        "gap-5 rounded-2xl border-0 py-5 shadow-lg shadow-primary/5 ring-1 ring-border/80 backdrop-blur",
-        className,
-      )}
+      className={cn("gap-5", className)}
     >
       <CardHeader className="gap-1.5">
-        <CardTitle className="flex items-center gap-2 text-base font-semibold">
+        <CardTitle className="flex items-center gap-2">
           <span
-            className="flex size-7 items-center justify-center rounded-lg bg-accent text-primary"
+            className="flex size-7 items-center justify-center rounded-lg bg-primary-subtle text-primary-strong"
             aria-hidden="true"
           >
             <Server className="size-4" />
@@ -64,7 +61,7 @@ export function ApiStatusCard({ className }: { className?: string }) {
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/70 px-3 py-2">
           <span className="text-xs font-semibold tracking-wide text-muted-foreground">GET</span>
-          <code className="min-w-0 break-all font-mono text-xs text-foreground/80">
+          <code className="min-w-0 font-mono text-xs break-all text-foreground">
             {env.apiBaseUrl}/health
           </code>
         </div>
@@ -74,10 +71,11 @@ export function ApiStatusCard({ className }: { className?: string }) {
             type="button"
             onClick={() => void checkHealth()}
             disabled={isLoading}
-            className="h-9 rounded-lg px-3.5"
+            aria-busy={isLoading}
+            size="sm"
           >
             {isLoading ? (
-              <Spinner label="" className="size-4 text-current" />
+              <LoadingSpinner label="" size="sm" className="text-current" />
             ) : (
               <RefreshCw className="size-4" aria-hidden="true" />
             )}
@@ -95,7 +93,7 @@ export function ApiStatusCard({ className }: { className?: string }) {
           <AnimatePresence mode="wait" initial={false}>
             {status === "idle" ? (
               <motion.div key="idle" {...stateMotion}>
-                <div className="rounded-xl border border-dashed border-border bg-muted/30">
+                <div className="rounded-xl border border-dashed border-border">
                   <EmptyState
                     icon={Server}
                     title="No check run yet"
@@ -109,7 +107,7 @@ export function ApiStatusCard({ className }: { className?: string }) {
               <motion.div
                 key="loading"
                 {...stateMotion}
-                className="space-y-3 rounded-xl border border-border/70 bg-muted/30 p-4"
+                className="space-y-3 rounded-xl border border-border bg-muted/30 p-4"
                 aria-hidden="true"
               >
                 <Skeleton className="h-4 w-2/5 rounded-full" />
@@ -122,10 +120,10 @@ export function ApiStatusCard({ className }: { className?: string }) {
               <motion.div
                 key="success"
                 {...stateMotion}
-                className="rounded-xl border border-primary/15 bg-accent/35 p-4"
+                className="rounded-xl border border-success/25 bg-success-subtle p-4"
               >
-                <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <CircleCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-success-subtle-foreground">
+                  <CircleCheck className="size-4 shrink-0 text-success-strong" aria-hidden="true" />
                   CareSync API is {data.status === "ok" ? "healthy" : "degraded"}
                 </p>
                 <dl className="grid gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
@@ -136,7 +134,7 @@ export function ApiStatusCard({ className }: { className?: string }) {
                   <div>
                     <dt className="text-xs text-muted-foreground">Database</dt>
                     <dd className="mt-0.5 inline-flex items-center gap-1.5 font-medium capitalize text-foreground">
-                      <Database className="size-3.5 text-primary" aria-hidden="true" />
+                      <Database className="size-3.5 text-primary-strong" aria-hidden="true" />
                       {data.database}
                     </dd>
                   </div>
@@ -158,7 +156,7 @@ export function ApiStatusCard({ className }: { className?: string }) {
               <motion.div
                 key="error"
                 {...stateMotion}
-                className="rounded-xl border border-destructive/20 bg-destructive/5"
+                className="rounded-xl border border-destructive/25 bg-destructive-subtle"
               >
                 <ErrorState
                   icon={CircleAlert}

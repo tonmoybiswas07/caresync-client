@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { RoleShell } from "@/components/layout/role-shell";
+import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 
 /** Layout for the admin console (`/admin/...`). */
 export default function AdminAreaLayout({ children }: { children: ReactNode }) {
-  return <RoleShell role="admin">{children}</RoleShell>;
+  return <DashboardLayout role="admin">{children}</DashboardLayout>;
 }

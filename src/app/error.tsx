@@ -1,10 +1,10 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
+import { House, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
-import { Container } from "@/components/layout/container";
+import { ResponsiveContainer } from "@/components/shared/responsive-container";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/utils";
@@ -27,36 +27,26 @@ export default function RootError({ error, retry }: { error: unknown; retry: () 
   return (
     <main
       id="main-content"
-      className="flex min-h-dvh items-center justify-center bg-hero-glow px-5 py-16"
+      className="flex min-h-dvh items-center justify-center bg-background px-4 py-16"
     >
-      <Container size="narrow" className="rounded-2xl bg-card/80 px-4 py-6 shadow-sm ring-1 ring-border/70 backdrop-blur sm:px-8">
+      <ResponsiveContainer size="narrow" className="rounded-xl bg-card px-4 py-6 shadow-card ring-1 ring-border sm:px-8">
         <ErrorState
           title="Something went wrong"
           description="An unexpected error interrupted this page. Try again, or head back to the CareSync home page if the problem continues."
           action={
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Button
-                type="button"
-                size="lg"
-                onClick={() => retry()}
-                className="h-11 rounded-xl px-5"
-              >
+              <Button type="button" size="lg" onClick={() => retry()}>
                 <RefreshCw className="size-4" aria-hidden="true" />
                 Try again
               </Button>
-              <Link
-                href={ROUTES.home}
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "lg" }),
-                  "h-11 rounded-xl px-5",
-                )}
-              >
+              <Link href={ROUTES.home} className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
+                <House className="size-4" aria-hidden="true" />
                 Back to home
               </Link>
             </div>
           }
         />
-      </Container>
+      </ResponsiveContainer>
     </main>
   );
 }

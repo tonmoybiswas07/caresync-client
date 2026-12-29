@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { RoleShell } from "@/components/layout/role-shell";
+import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 
 /** Layout for the operator (doctor) workspace (`/operator/...`). */
 export default function OperatorAreaLayout({ children }: { children: ReactNode }) {
-  return <RoleShell role="operator">{children}</RoleShell>;
+  return <DashboardLayout role="operator">{children}</DashboardLayout>;
 }

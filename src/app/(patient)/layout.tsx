@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { RoleShell } from "@/components/layout/role-shell";
+import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 
 /** Layout for the patient workspace (`/patient/...`). */
 export default function PatientAreaLayout({ children }: { children: ReactNode }) {
-  return <RoleShell role="patient">{children}</RoleShell>;
+  return <DashboardLayout role="patient">{children}</DashboardLayout>;
 }

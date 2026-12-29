@@ -38,7 +38,8 @@ export interface AppointmentSummary {
   startTime: string;
   endTime: string;
   consultationMode: AppointmentConsultationMode;
-  consultationFee: number;
+  /** Optional so cards can preview missing fees gracefully; the API always returns a number. */
+  consultationFee?: number | null;
   status: AppointmentStatus;
   paymentStatus?: AppointmentPaymentStatus;
   /** Doctor details (shown in patient and admin views). */

@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   CalendarClock,
   CreditCard,
+  House,
   LayoutDashboard,
   Pill,
   Stethoscope,
@@ -32,7 +33,7 @@ export interface FooterLink {
 
 /** Primary public navigation shown in the navbar and mobile sheet. */
 export const PUBLIC_NAV_ITEMS: readonly NavItem[] = [
-  { label: "Home", href: ROUTES.home, icon: LayoutDashboard, exact: true },
+  { label: "Home", href: ROUTES.home, icon: House, exact: true },
   {
     label: "Find Doctors",
     href: ROUTES.doctors,
@@ -48,10 +49,10 @@ export const PUBLIC_NAV_ITEMS: readonly NavItem[] = [
 ];
 
 /** Account entry points. Authentication logic arrives in a later stage. */
-export const AUTH_NAV_ITEMS: readonly NavItem[] = [
+export const AUTH_NAV_ITEMS = [
   { label: "Login", href: ROUTES.auth.login, icon: UserRound },
   { label: "Register", href: ROUTES.auth.register, icon: UserRound },
-];
+] as const satisfies readonly NavItem[];
 
 export const FOOTER_QUICK_LINKS: readonly FooterLink[] = [
   { label: "Home", href: ROUTES.home },

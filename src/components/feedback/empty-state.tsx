@@ -1,5 +1,6 @@
 import { Inbox, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { TYPOGRAPHY } from "@/constants/typography";
 import { cn } from "@/lib/utils";
 
 export interface EmptyStateProps {
@@ -22,23 +23,19 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-3 rounded-xl px-4 py-6 text-center",
+        "flex flex-col items-center justify-center gap-3 rounded-xl px-4 py-8 text-center",
         className,
       )}
     >
       <div
-        className="flex size-10 items-center justify-center rounded-full bg-accent text-primary"
+        className="flex size-11 items-center justify-center rounded-full bg-primary-subtle text-primary-strong"
         aria-hidden="true"
       >
         <Icon className="size-5" />
       </div>
-      <div className="space-y-1">
-        <p className="font-heading text-sm font-semibold text-foreground">{title}</p>
-        {description ? (
-          <p className="mx-auto max-w-sm text-sm leading-relaxed text-muted-foreground">
-            {description}
-          </p>
-        ) : null}
+      <div className="max-w-sm space-y-1">
+        <p className={TYPOGRAPHY.cardTitle}>{title}</p>
+        {description ? <p className={TYPOGRAPHY.supporting}>{description}</p> : null}
       </div>
       {action ? <div className="pt-1">{action}</div> : null}
     </div>

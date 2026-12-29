@@ -21,7 +21,7 @@ export function Logo({ className, showWordmark = true }: LogoProps) {
       )}
     >
       <span
-        className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/25 transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+        className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-strong text-primary-foreground shadow-xs transition-colors group-hover:bg-primary-stronger"
         aria-hidden="true"
       >
         <HeartPulse className="size-5" />

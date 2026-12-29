@@ -1,7 +1,6 @@
 "use client";
 
 import { HeartPulse, RefreshCw } from "lucide-react";
-import { fontHeading, fontSans } from "@/config/fonts";
 import "./globals.css";
 
 /**
@@ -15,14 +14,14 @@ export default function GlobalError({
   retry: () => void;
 }) {
   return (
-    <html lang="en" className={`${fontSans.variable} ${fontHeading.variable}`}>
+    <html lang="en">
       <body className="flex min-h-dvh items-center justify-center bg-background px-5 py-16 font-sans text-foreground antialiased">
         <main
           id="main-content"
           className="flex w-full max-w-md flex-col items-center gap-4 text-center"
         >
           <span
-            className="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm shadow-primary/25"
+            className="flex size-12 items-center justify-center rounded-2xl bg-primary-strong text-primary-foreground shadow-sm"
             aria-hidden="true"
           >
             <HeartPulse className="size-6" />
@@ -37,7 +36,7 @@ export default function GlobalError({
           <button
             type="button"
             onClick={() => retry()}
-            className="mt-2 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/25 transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="mt-2 inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary-strong px-5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary-stronger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <RefreshCw className="size-4" aria-hidden="true" />
             Try again

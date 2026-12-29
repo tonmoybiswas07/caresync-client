@@ -1,5 +1,6 @@
 import { CircleAlert, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { TYPOGRAPHY } from "@/constants/typography";
 import { cn } from "@/lib/utils";
 
 export interface ErrorStateProps {
@@ -28,18 +29,14 @@ export function ErrorState({
       )}
     >
       <div
-        className="flex size-11 items-center justify-center rounded-full bg-destructive/10 text-destructive"
+        className="flex size-11 items-center justify-center rounded-full bg-destructive-subtle text-destructive"
         aria-hidden="true"
       >
         <Icon className="size-5" />
       </div>
-      <div className="space-y-1.5">
-        <p className="font-heading text-base font-semibold text-foreground">{title}</p>
-        {description ? (
-          <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">
-            {description}
-          </p>
-        ) : null}
+      <div className="max-w-md space-y-1.5">
+        <p className={TYPOGRAPHY.cardTitle}>{title}</p>
+        {description ? <p className={TYPOGRAPHY.supporting}>{description}</p> : null}
       </div>
       {action ? <div className="pt-1.5">{action}</div> : null}
     </div>

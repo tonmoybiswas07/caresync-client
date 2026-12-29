@@ -187,6 +187,13 @@ function OverlaysPanel() {
               <DropdownMenuItem onClick={() => setMenuResult("Second preview action selected.")}>
                 Second action
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => setMenuResult("Destructive preview action selected.")}
+              >
+                Delete preview item
+              </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -296,7 +303,7 @@ export function InteractivePreview() {
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="forms" className="gap-6">
-          <TabsList className="w-full sm:w-auto">
+          <TabsList className="w-full flex-wrap justify-start max-sm:h-auto! sm:w-auto">
             <TabsTrigger value="forms">
               <Bell className="size-4" aria-hidden="true" />
               Form foundation

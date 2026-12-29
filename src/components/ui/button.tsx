@@ -23,7 +23,7 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive-strong active:bg-destructive-strong",
         "destructive-outline":
-          "border-destructive/40 bg-card text-destructive hover:bg-destructive-subtle active:bg-destructive-subtle",
+          "border-destructive/40 bg-card text-destructive-strong hover:bg-destructive-subtle active:bg-destructive-subtle",
         link: "text-primary-strong underline-offset-4 hover:underline",
       },
       size: {

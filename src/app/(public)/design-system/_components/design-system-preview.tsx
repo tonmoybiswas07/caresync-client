@@ -309,7 +309,7 @@ export function DesignSystemPreview() {
                 )}
               >
                 <span>{token.name}</span>
-                <span className="text-xs opacity-80">{token.sample}</span>
+                <span className="text-xs">{token.sample}</span>
               </div>
             ))}
           </div>
@@ -688,7 +688,7 @@ export function DesignSystemPreview() {
                 <ol className="space-y-2 text-sm text-foreground">
                   {DASHBOARD_NAVIGATION[role].map((item, index) => (
                     <li key={item.href} className="flex items-center gap-2.5">
-                      <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-muted font-mono text-[11px] text-muted-foreground">
+                      <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-muted font-mono text-[11px] text-neutral-subtle-foreground">
                         {index + 1}
                       </span>
                       <span>{item.label}</span>

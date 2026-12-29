@@ -34,7 +34,7 @@ Palette tokens are CSS variables on `:root` and are exposed to Tailwind through 
 | Warning | `--warning` | `#D97706` | `bg-warning` | Pending indicators, rating stars |
 | Warning strong | `--warning-strong` | `#B45309` | `text-warning-strong` | Small text/icons on subtle warning surfaces |
 | Destructive | `--destructive` | `#DC2626` | `bg-destructive` | Errors, cancelled status, destructive actions |
-| Destructive strong | `--destructive-strong` | `#B91C1C` | `hover:bg-destructive-strong` | Hover state for destructive buttons |
+| Destructive strong | `--destructive-strong` | `#B91C1C` | `hover:bg-destructive-strong`, `text-destructive-strong` | Hover state for destructive buttons and destructive text on subtle/hover surfaces |
 | Muted foreground | `--muted-foreground` | `#64748B` | `text-muted-foreground` | Supporting text, captions, placeholders |
 | Muted surface | `--muted` | `#F1F5F9` | `bg-muted` | Subtle section backgrounds, hover fills |
 | Accent | `--accent` | `#F0FDFA` | `bg-accent` | Selected menu/tab accents |

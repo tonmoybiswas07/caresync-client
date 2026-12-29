@@ -76,7 +76,9 @@ export function DoctorRating({
       </span>
 
       {!starsOnly ? (
-        <span className="text-xs leading-5 text-muted-foreground">
+        // The star graphic's label already announces the rating and review
+        // count, so the visible text is hidden to avoid a duplicate reading.
+        <span aria-hidden="true" className="text-xs leading-5 text-muted-foreground">
           <span className="font-semibold text-foreground tabular-nums">{formatted}</span>
           {reviewLabel ? (
             <>

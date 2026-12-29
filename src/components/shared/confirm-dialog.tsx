@@ -104,11 +104,13 @@ export function ConfirmDialog({
         </AlertDialogHeader>
 
         <AlertDialogFooter>
+          {/* Kept focusable via aria-disabled while busy: native `disabled`
+              would drop keyboard focus to <body> and let Tab escape the modal. */}
           <Button
             type="button"
             variant="outline"
             onClick={() => handleOpenChange(false)}
-            disabled={isBusy}
+            aria-disabled={isBusy}
           >
             {cancelLabel}
           </Button>
@@ -116,7 +118,7 @@ export function ConfirmDialog({
             type="button"
             variant={tone === "destructive" ? "destructive" : "default"}
             onClick={() => void handleConfirm()}
-            disabled={isBusy}
+            aria-disabled={isBusy}
             aria-busy={isBusy}
           >
             {isBusy ? <LoadingSpinner label="" size="sm" className="text-current" /> : null}

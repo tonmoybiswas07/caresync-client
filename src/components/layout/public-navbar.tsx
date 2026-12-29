@@ -147,6 +147,7 @@ export function PublicNavbar() {
                 <Link
                   href={loginItem.href}
                   onClick={closeMobile}
+                  aria-current={isNavItemActive(pathname, loginItem) ? "page" : undefined}
                   className={cn(buttonVariants({ variant: "outline" }), "w-full")}
                 >
                   <LogIn className="size-4" aria-hidden="true" />
@@ -155,6 +156,7 @@ export function PublicNavbar() {
                 <Link
                   href={registerItem.href}
                   onClick={closeMobile}
+                  aria-current={isNavItemActive(pathname, registerItem) ? "page" : undefined}
                   className={cn(buttonVariants(), "w-full")}
                 >
                   <UserPlus className="size-4" aria-hidden="true" />

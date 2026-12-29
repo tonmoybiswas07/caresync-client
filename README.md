@@ -43,7 +43,7 @@ cp .env.example .env.local
 Notes:
 
 - `.env.local` (and `.env`) are git-ignored. Only `.env.example` is committed.
-- The configured URL must be a valid `http://` or `https://` URL. A trailing slash is stripped automatically; an invalid value falls back to the default and logs a single safe warning in non-production.
+- The configured URL must be a valid `http://` or `https://` URL. A trailing slash is stripped automatically. When the variable is unset or empty the local default is used; a malformed value fails fast with a clear error during startup/build instead of silently calling the wrong host.
 - `NEXT_PUBLIC_*` values are embedded in the browser bundle at build time — **rebuild** after changing them, and never put secrets, tokens, or credentials in them.
 - The default port `5001` matches `server/.env.example` (`PORT=5001`). API routes are mounted under `/api/v1` in `server/src/routes/index.ts`.
 

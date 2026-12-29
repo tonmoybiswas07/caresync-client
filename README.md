@@ -2,7 +2,7 @@
 
 Next.js (App Router) frontend for **CareSync — Next-Gen Telehealth & Specialist Care Booking**.
 
-This package contains the frontend foundation and design system: routing, theme tokens, shadcn/ui primitives, shared, healthcare, form, and dashboard components, public navigation, providers, validation schemas, and a centralized API client wired to the real CareSync backend. Authentication, booking, payments, and full dashboards are intentionally **not** implemented yet — there are no mock users, fake records, or placeholder credentials in this codebase.
+This package contains the frontend foundation and design system plus the authentication foundation: routing, theme tokens, shadcn/ui primitives, shared, healthcare, form, and dashboard components, public navigation, providers, validation schemas, a centralized API client wired to the real CareSync backend, and an `AuthProvider` / `useAuth()` layer backed by the verified auth endpoints. Login and registration **pages**, booking, payments, and full dashboards are intentionally **not** implemented yet — there are no mock users, fake records, or placeholder credentials in this codebase.
 
 - **Framework:** Next.js 16.5.3 (App Router, React 19, Turbopack) with Cache Components and Partial Prefetching enabled
 - **Language:** TypeScript (strict)
@@ -10,7 +10,7 @@ This package contains the frontend foundation and design system: routing, theme 
 - **Motion:** Framer Motion (respects `prefers-reduced-motion`)
 - **Forms & validation:** React Hook Form + Zod (+ `@hookform/resolvers`)
 - **Data:** Axios (single shared instance) + Sonner for toasts
-- **Design system docs:** [`docs/design-system.md`](docs/design-system.md)
+- **Docs:** [`docs/design-system.md`](docs/design-system.md) · [`docs/authentication.md`](docs/authentication.md)
 
 > Next.js 16 has breaking changes compared to older versions. See `AGENTS.md` and the bundled docs in `node_modules/next/dist/docs/` before adding routes or layouts.
 
@@ -75,7 +75,8 @@ The browser calls the API directly and must be allowed by the server's `CORS_ORI
 ```text
 client/
 ├── docs/
-│   └── design-system.md              # Tokens, typography, components, navigation, accessibility
+│   ├── design-system.md              # Tokens, typography, components, navigation, accessibility
+│   └── authentication.md             # Auth contract, token strategy, provider, error mapping, backend gaps
 ├── src/
 │   ├── app/
 │   │   ├── (public)/                 # Public route group
@@ -112,12 +113,12 @@ client/
 │   ├── hooks/                        # useApiHealth
 │   ├── lib/
 │   │   ├── api/                      # Axios client, interceptors, ApiError, response guards
-│   │   ├── auth/                     # In-memory token + session-expired event store
+│   │   ├── auth/                     # In-memory token store, session-expired events, safe auth error mapping
 │   │   ├── format.ts                 # formatCurrency, formatDate, formatTime, formatTimeRange, getInitials, humanizeEnum
 │   │   └── utils.ts                  # cn() helper
 │   ├── providers/                    # AppProviders (MotionConfig, TooltipProvider, AuthProvider, Toaster)
 │   ├── schemas/                      # Zod schemas mirroring backend auth validation
-│   ├── services/                     # Typed API service functions (health)
+│   ├── services/                     # Typed API service functions (health, auth)
 │   └── types/                        # API envelope, role, UI, appointment, and doctor types
 ├── .env.example
 ├── components.json                   # shadcn/ui configuration
@@ -145,7 +146,7 @@ All requests go through the single Axios instance in `src/lib/api/client.ts`:
 - `baseURL` comes from `env.apiBaseUrl` (`NEXT_PUBLIC_API_BASE_URL`), timeout 15s, JSON headers, `withCredentials: false`.
 - **No automatic retries** and **no console logging** of requests, tokens, or payloads.
 - **JWT hook:** the request interceptor attaches `Authorization: Bearer <token>` when an access token is present. Pass `skipAuth: true` in the request config for login/register and public probes so no token is sent and a `401` does not trigger a session-expired event.
-- **Session handling:** the access token lives in memory only (`src/lib/auth/session.ts`) — it is never written to `localStorage`/`cookies` yet. On a `401` for an authenticated request, the token is cleared once and `notifySessionExpired()` fires; `AppProviders` listens and shows a Sonner toast.
+- **Session handling:** the access token lives in browser memory only (`src/lib/auth/session.ts`) — it is never written to `localStorage`, `sessionStorage`, or cookies, and the store is a no-op during SSR. On a `401` for an authenticated request, the token is cleared once and `notifySessionExpired()` fires; `AppProviders` shows a Sonner toast and `AuthProvider` moves to `unauthenticated`. A full page reload therefore starts a new signed-out session because the backend has no refresh endpoint or HttpOnly cookie flow yet.
 - **Normalized errors:** failures reject with `ApiError` (`src/lib/api/errors.ts`) carrying `message`, `status`, `code`, `kind`, `details`, `isRetryable`, `isUnauthorized` / `isForbidden` / `isNotFound` / `isConflict` / `isValidation` / `isServer`, and `fieldErrors` for `422` responses. Statuses `401`, `403`, `404`, `409`, `422`, and `5xx`, plus timeouts, network failures, cancellations, and unexpected payloads are all mapped into this single shape.
 - **Response envelope:** success responses follow `{ success: true, message, data, meta }` and are validated by guards in `src/lib/api/guards.ts` before resolving. `apiRequest<TData, TMeta>()` unwraps the envelope; `apiClient` exposes the raw Axios instance.
 
@@ -161,8 +162,14 @@ const report = await apiRequest<HealthReport>({ url: "/health", method: "GET", s
 
 ### Auth foundation
 
-- `AuthProvider` (`src/providers/auth-provider.tsx`) exposes `{ isAuthenticated }` derived solely from token presence. There is no fake user object; profile loading arrives with the authentication stage.
-- `src/types/auth.ts`, `src/constants/roles.ts`, and `src/schemas/auth.ts` share the backend's role names (`patient`, `operator`, `admin`) and login/register validation rules so future forms match the API.
+Full details, verified backend contract, error mapping table, and backend cookie/refresh requirements are in [`docs/authentication.md`](docs/authentication.md).
+
+- **Service:** `src/services/auth.service.ts` implements only verified endpoints through the shared API client — `login` (`POST /auth/login`), `register` (`POST /auth/register`), `getCurrentUser` (`GET /auth/me`), and `logout` (`POST /auth/logout`). There is no fake refresh function: the backend exposes no refresh endpoint or refresh token.
+- **Provider / hook:** `AuthProvider` (`src/providers/auth-provider.tsx`) exposes `useAuth()` with `status`, `user`, `role`, `error`, `pendingAction`, flags (`isAuthenticated`, `isLoading`, `isInitializing`, `isLoggingIn`, `isRegistering`, `isLoggingOut`), and actions (`login`, `register`, `logout`, `refreshUser`, `clearError`). It makes no request on mount unless an in-memory token exists, then validates it with one `GET /auth/me` call; there is no retry or refresh loop.
+- **Registration does not sign in:** `/auth/register` returns `{ user }` only (public role `patient`), so `register()` leaves the current session untouched; the future registration page should route to sign-in.
+- **Token storage:** the access JWT stays in browser memory. On reload the session ends until the backend adds HttpOnly cookie + refresh support. `logout()` always clears local state even if the stateless logout request fails.
+- **Safe errors:** `src/lib/auth/errors.ts` maps normalized `ApiError`s to fixed, user-safe messages and sanitized field errors; `login`/`register` reject with `AuthRequestError` (`.feedback`, original error kept as `cause` only). Raw server messages and stacks are never displayed.
+- **Types and schemas:** `src/types/auth.ts`, `src/constants/roles.ts`, and `src/schemas/auth.ts` share the backend's role names (`patient`, `operator`, `admin`) and login/register validation rules so future forms match the API.
 
 ## Role architecture
 
@@ -204,14 +211,14 @@ Included:
 - Forms foundation: React Hook Form + Zod field wrappers (text/email/password, select, textarea) with accessible labels/errors and a loading `SubmitButton`
 - Dev-only `/design-system` preview page (404 in production) and [`docs/design-system.md`](docs/design-system.md)
 - Centralized API client with normalized errors and in-memory JWT hooks
-- Providers: auth state foundation, TooltipProvider, Sonner toasts, Framer Motion reduced-motion config
+- Authentication foundation: typed auth contract (`src/types/auth.ts`), auth API service (`src/services/auth.service.ts`), safe error mapping (`src/lib/auth/errors.ts`), real `AuthProvider` / `useAuth()` with login, register, logout, current-user restore and session-expired handling, and [`docs/authentication.md`](docs/authentication.md)
+- Providers: `AuthProvider`, TooltipProvider, Sonner toasts, Framer Motion reduced-motion config
 - Zod schemas for login/register, React Hook Form + resolvers installed
 - Landing page with setup status, foundation overview, workspace links, and an on-demand backend health check
 
 Not included yet (planned for later stages):
 
-- Sign-in, registration, password recovery, session refresh, and role-based route guards
-- Full login/registration forms
+- Login and registration **pages**, password recovery, and role-based route guards / redirects
+- Refresh-token flow, HttpOnly cookie sessions, and persistent login across reloads (backend does not support these yet — see [`docs/authentication.md`](docs/authentication.md))
 - Patient, operator, and admin feature modules (appointments, profiles, verification, payments, etc.)
-- Persistent token storage strategy and profile fetching
 - `server/` changes (the backend was not modified in this stage)

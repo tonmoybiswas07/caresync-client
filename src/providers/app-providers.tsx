@@ -10,7 +10,8 @@ import { AuthProvider } from "@/providers/auth-provider";
 
 /**
  * Global client-side providers:
- * - AuthProvider: auth state foundation (token presence; no mock users).
+ * - AuthProvider: real session/user state backed by the CareSync auth API
+ *   (in-memory access token, no mock users).
  * - MotionConfig: respects the user's reduced-motion preference for Framer Motion.
  * - Toaster: Sonner global notifications.
  * - TooltipProvider: shared delay/timing for all tooltips.

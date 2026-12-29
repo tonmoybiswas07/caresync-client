@@ -1,15 +1,20 @@
 /**
  * In-memory session integration points for the CareSync client.
  *
- * The access token lives only in module memory:
- * - it is never written to localStorage, sessionStorage, or cookies;
- * - it is lost on a full page reload (the auth feature can later restore a
- *   session through a refresh flow or an httpOnly cookie).
- *
- * Login/logout flows are implemented in the authentication stage. They call
- * `setAccessToken` / `clearAccessToken`, and the API client attaches the
- * bearer token to outgoing requests.
+ * Security model:
+ * - The backend returns a short-lived access JWT (`POST /auth/login`) and does
+ *   not set any cookie. It currently exposes no refresh endpoint and no
+ *   refresh-token/revocation flow (`server/docs/authentication.md`).
+ * - The access token therefore lives only in browser module memory. It is
+ *   never written to localStorage, sessionStorage, IndexedDB, or cookies.
+ * - No token state is held during server rendering, so a token cannot leak
+ *   between SSR requests. A full page reload starts a new unauthenticated
+ *   session until the backend provides an HttpOnly cookie/refresh flow.
+ * - `setAccessToken` / `clearAccessToken` are called only by `AuthProvider`
+ *   and the shared API client's `401` interceptor.
  */
+
+const isBrowser = typeof window !== "undefined";
 
 let accessToken: string | null = null;
 
@@ -20,11 +25,15 @@ const sessionExpiredListeners = new Set<() => void>();
 export const getServerAccessToken = (): string | null => null;
 
 export function getAccessToken(): string | null {
-  return accessToken;
+  return isBrowser ? accessToken : null;
 }
 
 export function setAccessToken(token: string | null): void {
-  const nextToken = token && token.length > 0 ? token : null;
+  if (!isBrowser) {
+    return;
+  }
+
+  const nextToken = token !== null && token.length > 0 ? token : null;
   if (nextToken === accessToken) {
     return;
   }
@@ -40,7 +49,7 @@ export function setAccessToken(token: string | null): void {
  * duplicate "session expired" notifications from concurrent 401 responses.
  */
 export function clearAccessToken(): boolean {
-  if (accessToken === null) {
+  if (!isBrowser || accessToken === null) {
     return false;
   }
   accessToken = null;

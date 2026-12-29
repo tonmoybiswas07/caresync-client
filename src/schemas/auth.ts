@@ -1,0 +1,63 @@
+import { z } from "zod";
+
+/**
+ * Client-side auth form schemas that mirror the backend validation rules in
+ * `server/src/modules/auth/auth.validation.ts`.
+ *
+ * The auth forms themselves are built in the authentication stage; these
+ * schemas are the shared validation contract for those forms.
+ */
+
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+const NAME_MAX_LENGTH = 100;
+const EMAIL_MAX_LENGTH = 254;
+
+const emailField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email({ error: "Enter a valid email address." }))
+  .refine((value) => value.length <= EMAIL_MAX_LENGTH, {
+    error: "Email must be at most 254 characters.",
+  });
+
+const loginPasswordField = z
+  .string()
+  .min(1, { error: "Password is required." })
+  .max(PASSWORD_MAX_LENGTH, {
+    error: `Password must be at most ${PASSWORD_MAX_LENGTH} characters.`,
+  });
+
+const registerPasswordField = z
+  .string()
+  .min(1, { error: "Password is required." })
+  .min(PASSWORD_MIN_LENGTH, {
+    error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters long.`,
+  })
+  .max(PASSWORD_MAX_LENGTH, {
+    error: `Password must be at most ${PASSWORD_MAX_LENGTH} characters.`,
+  })
+  .regex(/[a-z]/, { error: "Password must include a lowercase letter." })
+  .regex(/[A-Z]/, { error: "Password must include an uppercase letter." })
+  .regex(/[0-9]/, { error: "Password must include a number." })
+  .regex(/[^A-Za-z0-9\s]/, { error: "Password must include a special character." });
+
+export const loginSchema = z.object({
+  email: emailField,
+  password: loginPasswordField,
+});
+
+export type LoginFormValues = z.infer<typeof loginSchema>;
+
+export const registerSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: "Name is required." })
+    .max(NAME_MAX_LENGTH, { error: `Name must be at most ${NAME_MAX_LENGTH} characters.` }),
+  email: emailField,
+  password: registerPasswordField,
+});
+
+export type RegisterFormValues = z.infer<typeof registerSchema>;

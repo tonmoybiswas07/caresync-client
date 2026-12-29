@@ -1,10 +1,12 @@
 "use client";
 
 import { MotionConfig } from "framer-motion";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ROUTES } from "@/constants/routes";
 import { subscribeToSessionExpired } from "@/lib/auth/session";
 import { AuthProvider } from "@/providers/auth-provider";
 
@@ -16,17 +18,27 @@ import { AuthProvider } from "@/providers/auth-provider";
  * - Toaster: Sonner global notifications.
  * - TooltipProvider: shared delay/timing for all tooltips.
  *
- * Session-expired events from the API client are surfaced as a toast. When the
- * auth feature adds a `/login` page, this is also where the redirect belongs.
+ * When an authenticated request receives `401`, the shared API client clears the
+ * token and emits a session-expired event. `AuthProvider` switches to
+ * `unauthenticated`, and this component shows a toast and sends the visitor to
+ * the login page (where the stored session-expired message is shown inline).
+ * Login and registration requests use `skipAuth`, so wrong credentials there
+ * never trigger this flow.
  */
 export function AppProviders({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+
   useEffect(() => {
     return subscribeToSessionExpired(() => {
       toast.error("Your session has expired", {
         description: "Please sign in again to continue.",
       });
+      if (pathname !== ROUTES.auth.login) {
+        router.replace(ROUTES.auth.login);
+      }
     });
-  }, []);
+  }, [pathname, router]);
 
   return (
     <MotionConfig reducedMotion="user">

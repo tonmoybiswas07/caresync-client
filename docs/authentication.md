@@ -1,8 +1,8 @@
-# CareSync Client Authentication Foundation
+# CareSync Client Authentication
 
-This document describes the **frontend authentication foundation** in `client/` (Stage 04, Part 03A). It covers the verified backend contract, type definitions, token strategy, API service, provider/hook, error handling, and the backend capabilities still required for persistent cookie-based sessions.
+This document describes the **frontend authentication foundation** in `client/` (Stage 04, Part 03A) and the **login page** built on top of it (Part 03B). It covers the verified backend contract, type definitions, token strategy, API service, provider/hook, error handling, login UI and integration, role-based redirects, and the backend capabilities still required for persistent cookie-based sessions.
 
-Login and registration pages are **not** part of this foundation and are intentionally not implemented yet.
+The `/login` page is implemented. Registration is **not** implemented yet — only the reserved `/register` route constant and navigation links exist, and the login page's "Register as a patient" link points at that reserved route.
 
 The authoritative backend contract lives in [`server/docs/authentication.md`](../../server/docs/authentication.md) and `server/src/modules/auth/*`. If the backend changes, update this document and the client types together.
 
@@ -75,6 +75,10 @@ The current backend has **no** refresh-token flow and **no** cookie support:
 - No cookies are set or read (`CORS_CREDENTIALS=false`, `withCredentials: false`, no `Set-Cookie`).
 - No revocation/denylist store exists.
 
+Because there is no refresh token or persistent session, the login page intentionally **omits a "Remember me" option** — adding one would misrepresent the session lifetime.
+
+The backend also has **no password-reset endpoint** (`POST /auth/forgot-password` or similar), so the login page intentionally **omits a "Forgot password?" link** rather than pointing to a non-existent flow.
+
 The client therefore **does not implement a refresh function** and does not send credentialed requests. A `401` on an authenticated request ends the local session.
 
 ---
@@ -88,9 +92,12 @@ The client therefore **does not implement a refresh function** and does not send
 | `src/lib/auth/session.ts`               | In-memory access-token store, `skipAuth`-aware hooks, session-expired events, SSR guard.               |
 | `src/lib/auth/errors.ts`                | `AuthRequestError`, `toAuthErrorFeedback`, `createSessionExpiredFeedback`, `SESSION_EXPIRED_MESSAGE`.  |
 | `src/providers/auth-provider.tsx`       | `AuthProvider` and `useAuth()` hook.                                                                    |
-| `src/providers/app-providers.tsx`       | Wraps the app in `AuthProvider` and surfaces session-expired toasts.                                    |
+| `src/providers/app-providers.tsx`       | Wraps the app in `AuthProvider`; shows a session-expired toast and sends the visitor to `/login`.       |
 | `src/lib/api/client.ts`                 | Shared Axios instance; attaches bearer token; clears it once on `401`.                                  |
-| `src/schemas/auth.ts`                   | Zod form schemas mirroring backend validation (for the upcoming form pages).                            |
+| `src/schemas/auth.ts`                   | Zod form schemas mirroring backend validation (used by the login form; register schema ready).          |
+| `src/app/(auth)/layout.tsx`             | Branded auth layout: logo header, centered content, trust footer.                                       |
+| `src/app/(auth)/login/page.tsx`         | `/login` server page: metadata, two-column brand panel + form card.                                     |
+| `src/app/(auth)/login/_components/login-form.tsx` | Client login form: RHF + Zod, `useAuth().login`, role redirect, loading/error/success states.  |
 | `src/config/env.ts` / `.env.example`    | `NEXT_PUBLIC_API_BASE_URL` only; no secrets.                                                           |
 
 ---
@@ -185,13 +192,77 @@ Because registration does not start a session, the future registration page shou
 
 `login` and `register` reject with `AuthRequestError`, whose `.feedback` is the safe `AuthErrorState` and whose standard `cause` holds the original error for diagnostics only. UI code should render `error.message` and `error.fieldErrors` from the hook or the thrown error's `feedback`, never `cause`.
 
-When an authenticated request (outside `skipAuth`) returns `401`, the shared API client clears the token and emits a session-expired event. `AppProviders` shows a Sonner toast and `AuthProvider` switches to `unauthenticated` with `SESSION_EXPIRED_MESSAGE`.
+When an authenticated request (outside `skipAuth`) returns `401`, the shared API client clears the token and emits a session-expired event. `AuthProvider` switches to `unauthenticated` with `SESSION_EXPIRED_MESSAGE`, and `AppProviders` shows a Sonner toast and redirects to `/login` (unless already there). The login form then shows the stored session-expired message inline.
 
-Note: the future `/login` page should avoid triggering this session-expired toast for expected wrong-password `401`s. `login` uses `skipAuth: true`, so it will not emit the event.
+The login page does not trigger this session-expired toast for expected wrong-password `401`s: `login` uses `skipAuth: true`, so the API client never emits the event for a failed sign-in.
 
 ---
 
-## 6. Environment variables
+## 6. Login page (Part 03B)
+
+Route: `/login` (route group `(auth)`, wrapped by `src/app/(auth)/layout.tsx`).
+
+### 6.1 UI
+
+- **Layout:** branded auth header with a link back to the public site, a centered two-column card (teal-to-blue CareSync brand panel with service highlights on `lg+`, form column on all sizes), and a short trust footer. Fully responsive; single column on mobile/tablet.
+- **Form column:** eyebrow, `h1` "Welcome back", short description, email input, password input with accessible show/hide toggle (`aria-pressed`, `aria-label` "Show password" / "Hide password", `aria-controls`), full-width submit button, and the "Register as a patient" link (`ROUTES.auth.register`).
+- **Intentionally omitted:** "Remember me" (no refresh/persistent session exists in the backend) and "Forgot password?" (no password-reset endpoint exists). Both are documented backend gaps in §1.1 and §9.
+- **Components reused:** `FormInput`, `FormPasswordInput`, `SubmitButton`, `Alert`, `LoadingSpinner`, `ResponsiveContainer`, `Logo`, design tokens from `globals.css`.
+
+### 6.2 Validation
+
+`loginSchema` in `src/schemas/auth.ts` mirrors `validateLoginInput` in `server/src/modules/auth/auth.validation.ts`:
+
+| Field    | Rules                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------- |
+| `email`  | Required, trimmed and lowercased, max 254 chars, same regex as the backend (`EMAIL_PATTERN`) |
+| `password` | Required, max 128 chars (the backend does not apply registration complexity rules at login) |
+
+- React Hook Form uses `zodResolver(loginSchema)` with `mode: "onTouched"`; `noValidate` disables native browser bubbles so messages come from Zod.
+- Messages: "Email address is required.", "Enter a valid email address.", "Email must be at most 254 characters.", "Password is required.", "Password must be at most 128 characters."
+- On invalid submit, RHF marks `aria-invalid`, links errors with `aria-describedby`, announces them via `role="alert"`, and focuses the first invalid field.
+- Inputs, password toggle, and submit button are disabled while a request is in flight.
+
+### 6.3 Submit flow and authentication states
+
+1. RHF validates/normalizes values; `POST /api/v1/auth/login` receives exactly `{ email, password }` (`skipAuth: true`).
+2. `useAuth().login(values)` calls the Part 03A service, stores the returned access token in memory only, and sets `AuthProvider` state to `authenticated` with the backend's safe `user`. No extra `GET /auth/me` call is needed because login already returns the user.
+3. The form never reads a role from user input or the URL.
+4. Failures reject with `AuthRequestError`; the provider stores safe `error` feedback, the form maps backend `fieldErrors` for `email`/`password` onto the inputs, shows an inline destructive `Alert`, and fires a Sonner error toast.
+5. A `submitLockRef` plus disabled submit button prevents duplicate submissions.
+
+| Condition | Inline alert title | Message (inline + toast) |
+| --------- | ------------------ | ------------------------ |
+| Validation error | — (field messages only) | Field-level Zod messages |
+| `401` wrong email/password | "We couldn't sign you in" | "Invalid email or password." |
+| `403` inactive/suspended | "Account unavailable" | "This account is inactive or suspended. Please contact support for help." |
+| `400` / `422` | "Check your sign-in details" | "Please check your email and password and try again." + backend field messages |
+| `429` | "Too many attempts" | "Too many attempts. Please wait a moment and try again." |
+| Network failure | "Connection problem" | "Unable to reach CareSync. Check your connection and try again." |
+| Timeout | "Connection problem" | "The request timed out. Please try again." |
+| `5xx` / invalid response | "CareSync is temporarily unavailable" | "CareSync is having trouble right now. Please try again shortly." |
+| Session expired (from `AppProviders`) | "Your session has expired" | "Your session has expired. Please sign in again." |
+| Success | Toast "Signed in successfully" | "Welcome back, {name}. Redirecting to your {portal}…" + brief "You're signed in" state |
+
+While an in-memory token is being validated on mount, the form column shows a "Checking your session…" status instead of the form. The button shows a spinner with "Signing in…" and `aria-busy="true"` while pending.
+
+### 6.4 Role-based redirect
+
+After login, the destination comes from `ROLE_META[user.role].homePath` (`src/constants/roles.ts`), where `user` is the object returned by `POST /auth/login`:
+
+| Backend role | Redirect destination | Route constant |
+| ------------ | -------------------- | -------------- |
+| `patient` | `/patient` | `ROUTES.patient.home` |
+| `operator` | `/operator` | `ROUTES.operator.home` |
+| `admin` | `/admin` | `ROUTES.admin.home` |
+
+**Routing decision:** the suggested `/patient/dashboard`, `/operator/dashboard`, and `/admin/dashboard` routes do not exist in this application. The agreed routing structure (`src/constants/routes.ts`) uses the workspace roots `/patient`, `/operator`, and `/admin` as each role's dashboard home, and those pages already render inside their respective `DashboardLayout`. Redirecting to the workspace roots keeps the login page aligned with existing routes and navigation (`DASHBOARD_NAVIGATION`). If `/…/dashboard` paths are introduced later, only `ROLE_META[role].homePath` needs updating.
+
+The redirect uses `router.replace`, so the login page is not left in browser history. Role-based route guards for the workspaces are a later stage; the API already enforces authorization on every protected endpoint.
+
+---
+
+## 7. Environment variables
 
 Only one client variable is needed, and it already exists in `client/.env.example`:
 
@@ -206,7 +277,7 @@ Rules:
 
 ---
 
-## 7. Security considerations
+## 8. Security considerations
 
 - **No persistent token storage.** The access token lives in memory only; XSS cannot read it from web storage, and a reload drops the session.
 - **No secrets in the client.** Only the public API base URL is exposed. Passwords are sent over the login/register request body and never stored or logged.
@@ -222,7 +293,7 @@ Rules:
 
 ---
 
-## 8. Backend changes required for HttpOnly cookie sessions
+## 9. Backend changes required for HttpOnly cookie sessions
 
 To move from in-memory-only JWTs to secure persistent sessions, the backend should add:
 
@@ -238,6 +309,6 @@ No backend files were changed in this task.
 
 ---
 
-## 9. Suggested next step
+## 10. Next step
 
-Implement the **Login page** (`(auth)/login`) using `useAuth().login` and the existing `loginSchema` + React Hook Form field wrappers, with loading/disabled submit state, safe field/general error display, and a link to registration. Do not auto-login after registration; route registration success to sign-in. Role-based route guards and redirects should follow once both forms exist.
+Implement the **Registration page** (`(auth)/register`) using `useAuth().register` and the existing `registerSchema` + React Hook Form field wrappers, with loading/disabled submit state, safe field/general error display, and a link back to login. Do not auto-login after registration (the backend returns only `{ user }`); route registration success to `/login` with a success message. Password reset stays deferred until the backend exposes an endpoint. Role-based route guards for the workspaces should follow once both forms exist.

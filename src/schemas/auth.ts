@@ -13,15 +13,20 @@ export const PASSWORD_MAX_LENGTH = 128;
 const NAME_MAX_LENGTH = 100;
 const EMAIL_MAX_LENGTH = 254;
 
+/**
+ * Mirrors `EMAIL_REGEX` in `server/src/modules/auth/auth.validation.ts` so a
+ * value accepted by the form is never rejected by the API for its format (and
+ * vice versa).
+ */
+const EMAIL_PATTERN = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
 const emailField = z
   .string()
   .trim()
   .toLowerCase()
   .min(1, { error: "Email address is required." })
-  .pipe(z.email({ error: "Enter a valid email address." }))
-  .refine((value) => value.length <= EMAIL_MAX_LENGTH, {
-    error: "Email must be at most 254 characters.",
-  });
+  .max(EMAIL_MAX_LENGTH, { error: "Email must be at most 254 characters." })
+  .regex(EMAIL_PATTERN, { error: "Enter a valid email address." });
 
 const loginPasswordField = z
   .string()

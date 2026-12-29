@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { FormInput } from "@/components/forms/form-input";
 import { FormPasswordInput } from "@/components/forms/form-password-input";
@@ -20,6 +21,32 @@ import type { AuthErrorState } from "@/types/auth";
 
 const LOGIN_FIELDS = ["email", "password"] as const;
 
+/** Short, status-aware heading shared by the inline alert and error toast. */
+function getLoginErrorTitle(error: AuthErrorState): string {
+  if (error.code === "SESSION_EXPIRED") {
+    return "Your session has expired";
+  }
+  if (error.code === "NETWORK_ERROR" || error.code === "REQUEST_TIMEOUT") {
+    return "Connection problem";
+  }
+  if (error.status === 401) {
+    return "We couldn't sign you in";
+  }
+  if (error.status === 403) {
+    return "Account unavailable";
+  }
+  if (error.status === 429) {
+    return "Too many attempts";
+  }
+  if (error.status === 400 || error.status === 422) {
+    return "Check your sign-in details";
+  }
+  if (error.status !== null && error.status >= 500) {
+    return "CareSync is temporarily unavailable";
+  }
+  return "We couldn't sign you in";
+}
+
 /**
  * Login form backed by the Part 03A auth foundation.
  *
@@ -31,7 +58,12 @@ const LOGIN_FIELDS = ["email", "password"] as const;
  * 3. On success the backend-provided user's role selects the workspace route
  *    (`ROLE_META[role].homePath`). The form never reads a role from user input.
  * 4. Failures surface safe copy from the provider (`error`) and, for backend
- *    validation responses, field-level messages on the matching inputs.
+ *    validation responses, field-level messages on the matching inputs. The
+ *    same safe copy is announced through Sonner.
+ *
+ * Backend capabilities intentionally not shown: there is no refresh token or
+ * persistent ("remember me") session, and no password-reset endpoint, so those
+ * controls are omitted rather than faked.
  */
 export function LoginForm() {
   const router = useRouter();
@@ -91,11 +123,15 @@ export function LoginForm() {
     clearError();
 
     try {
-      await login(values);
+      const user = await login(values);
+      toast.success("Signed in successfully", {
+        description: `Welcome back, ${user.name}. Redirecting to your ${ROLE_META[user.role].portalName.toLowerCase()}…`,
+      });
     } catch (error) {
       const feedback =
         error instanceof AuthRequestError ? error.feedback : toAuthErrorFeedback(error, "login");
       applyServerFieldErrors(feedback);
+      toast.error(getLoginErrorTitle(feedback), { description: feedback.message });
     } finally {
       submitLockRef.current = false;
     }
@@ -113,9 +149,9 @@ export function LoginForm() {
         className="flex flex-col items-center gap-3 py-10 text-center"
       >
         <LoadingSpinner label="" size="lg" />
-        <p className="font-heading text-lg font-semibold tracking-tight text-foreground">
+        <h1 className="font-heading text-lg font-semibold tracking-tight text-foreground">
           Checking your session…
-        </p>
+        </h1>
         <p className="max-w-xs text-sm leading-6 text-muted-foreground">
           One moment while we confirm your existing CareSync sign-in.
         </p>
@@ -133,9 +169,9 @@ export function LoginForm() {
         className="flex flex-col items-center gap-3 py-10 text-center"
       >
         <LoadingSpinner label="" size="lg" />
-        <p className="font-heading text-lg font-semibold tracking-tight text-foreground">
+        <h1 className="font-heading text-lg font-semibold tracking-tight text-foreground">
           You&apos;re signed in
-        </p>
+        </h1>
         <p className="max-w-xs text-sm leading-6 text-muted-foreground">
           Redirecting you to your {portalName}…
         </p>
@@ -144,8 +180,7 @@ export function LoginForm() {
   }
 
   const isSubmittingForm = isSubmitting || isLoggingIn;
-  const errorTitle =
-    authError?.code === "SESSION_EXPIRED" ? "Your session has expired" : "We couldn't sign you in";
+  const errorTitle = authError ? getLoginErrorTitle(authError) : null;
 
   return (
     <div>
@@ -153,10 +188,7 @@ export function LoginForm() {
         <p className="text-xs font-semibold tracking-wider text-primary-strong uppercase">
           Account sign in
         </p>
-        <h1
-          id="login-heading"
-          className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
-        >
+        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           Welcome back
         </h1>
         <p className="text-sm leading-6 text-muted-foreground">
@@ -164,7 +196,7 @@ export function LoginForm() {
         </p>
       </header>
 
-      {authError ? (
+      {authError && errorTitle ? (
         <Alert variant="destructive" className="mt-6">
           <CircleAlert aria-hidden="true" />
           <AlertTitle>{errorTitle}</AlertTitle>

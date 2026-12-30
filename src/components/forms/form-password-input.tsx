@@ -21,6 +21,11 @@ export interface FormPasswordInputProps<TFieldValues extends FieldValues> {
   disabled?: boolean;
   className?: string;
   fieldClassName?: string;
+  /**
+   * Noun used in the toggle's accessible name (`Show <noun>` / `Hide <noun>`).
+   * Defaults to `"password"`; pass `"confirm password"` for confirmation fields.
+   */
+  visibilityLabel?: string;
 }
 
 /**
@@ -40,6 +45,7 @@ export function FormPasswordInput<TFieldValues extends FieldValues>({
   disabled,
   className,
   fieldClassName,
+  visibilityLabel = "password",
 }: FormPasswordInputProps<TFieldValues>) {
   const generatedId = useId();
   const inputId = id ?? `${generatedId}-${String(name)}`;
@@ -82,7 +88,7 @@ export function FormPasswordInput<TFieldValues extends FieldValues>({
             size="icon-sm"
             onClick={() => setVisible((current) => !current)}
             disabled={disabled ?? field.disabled}
-            aria-label={visible ? "Hide password" : "Show password"}
+            aria-label={visible ? `Hide ${visibilityLabel}` : `Show ${visibilityLabel}`}
             aria-pressed={visible}
             aria-controls={controlProps.id}
             className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground focus-visible:ring-offset-card"

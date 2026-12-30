@@ -128,7 +128,7 @@ src/
 │   │   ├── layout.tsx                  # PublicNavbar + main + PublicFooter
 │   │   ├── page.tsx                    # Temporary setup/status landing page
 │   │   └── design-system/              # Dev-only component preview (404 in production)
-│   ├── (auth)/layout.tsx               # Centered layout for future login/register pages
+│   ├── (auth)/                         # Sign-in and patient registration (shared layout, brand panel, forms)
 │   └── (patient|operator|admin)/       # DashboardLayout + placeholder workspace pages
 ├── components/
 │   ├── ui/                             # shadcn/ui primitives (Base UI based)
@@ -215,7 +215,7 @@ Built on React Hook Form + Zod (`@hookform/resolvers/zod`) and `FormField`.
 | `FormTextarea<TFieldValues>` | Multiline input with optional indicator, description, and error. |
 | `SubmitButton` | `Button` with `loading?`, `loadingText?`; disables itself, sets `aria-busy`, and shows an inline spinner. |
 
-Schemas stay outside the components so the same field wrappers serve auth, profiles, availability, and other future forms. Auth rules already exist in `src/schemas/auth.ts`; no full login or registration form is implemented yet.
+Schemas stay outside the components so the same field wrappers serve auth, profiles, availability, and other future forms. Auth rules live in `src/schemas/auth.ts` and drive the `/login` and `/register` forms.
 
 ---
 
@@ -439,7 +439,7 @@ All paths live in `src/constants/routes.ts` (`ROUTES`):
 | Area | Paths |
 | --- | --- |
 | Public | `/`, `/doctors`, `/departments`, `/design-system` (dev only) |
-| Auth (reserved) | `/login`, `/register` |
+| Auth | `/login`, `/register` |
 | Patient | `/patient`, `/patient/appointments`, `/patient/prescriptions`, `/patient/notifications`, `/patient/profile` |
 | Operator | `/operator`, `/operator/profile`, `/operator/availability`, `/operator/appointments`, `/operator/prescriptions`, `/operator/notifications` |
 | Admin | `/admin`, `/admin/users`, `/admin/operators`, `/admin/doctors`, `/admin/departments`, `/admin/clinics`, `/admin/appointments`, `/admin/payments`, `/admin/notifications` |

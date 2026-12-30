@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CircleAlert, LogIn } from "lucide-react";
+import { CircleAlert, CircleCheck, LogIn } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -20,6 +20,15 @@ import { loginSchema, type LoginFormValues } from "@/schemas/auth";
 import type { AuthErrorState } from "@/types/auth";
 
 const LOGIN_FIELDS = ["email", "password"] as const;
+
+export interface LoginFormProps {
+  /**
+   * True when the visitor arrived from a successful patient registration
+   * (`/login?registered=1`). Registration does not start a session, so the
+   * login page confirms the account was created before the patient signs in.
+   */
+  registrationSuccess?: boolean;
+}
 
 /** Short, status-aware heading shared by the inline alert and error toast. */
 function getLoginErrorTitle(error: AuthErrorState): string {
@@ -65,7 +74,7 @@ function getLoginErrorTitle(error: AuthErrorState): string {
  * persistent ("remember me") session, and no password-reset endpoint, so those
  * controls are omitted rather than faked.
  */
-export function LoginForm() {
+export function LoginForm({ registrationSuccess = false }: LoginFormProps = {}) {
   const router = useRouter();
   const {
     status,
@@ -195,6 +204,16 @@ export function LoginForm() {
           Sign in with your CareSync email and password to continue to your workspace.
         </p>
       </header>
+
+      {registrationSuccess && !authError ? (
+        <Alert variant="success" role="status" className="mt-6">
+          <CircleCheck aria-hidden="true" />
+          <AlertTitle>Account created successfully</AlertTitle>
+          <AlertDescription>
+            Your patient account is ready. Sign in with your email and password to continue.
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {authError && errorTitle ? (
         <Alert variant="destructive" className="mt-6">

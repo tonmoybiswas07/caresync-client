@@ -2,7 +2,7 @@
 
 Next.js (App Router) frontend for **CareSync — Next-Gen Telehealth & Specialist Care Booking**.
 
-This package contains the frontend foundation and design system plus the authentication foundation: routing, theme tokens, shadcn/ui primitives, shared, healthcare, form, and dashboard components, public navigation, providers, validation schemas, a centralized API client wired to the real CareSync backend, and an `AuthProvider` / `useAuth()` layer backed by the verified auth endpoints. Login and registration **pages**, booking, payments, and full dashboards are intentionally **not** implemented yet — there are no mock users, fake records, or placeholder credentials in this codebase.
+This package contains the frontend foundation and design system plus the authentication foundation: routing, theme tokens, shadcn/ui primitives, shared, healthcare, form, and dashboard components, public navigation, providers, validation schemas, a centralized API client wired to the real CareSync backend, and an `AuthProvider` / `useAuth()` layer backed by the verified auth endpoints. The **login** and **patient registration** pages are implemented on top of it. Booking, payments, and full dashboards are intentionally **not** implemented yet — there are no mock users, fake records, or placeholder credentials in this codebase.
 
 - **Framework:** Next.js 16.5.3 (App Router, React 19, Turbopack) with Cache Components and Partial Prefetching enabled
 - **Language:** TypeScript (strict)
@@ -83,7 +83,7 @@ client/
 │   │   │   ├── layout.tsx            # PublicNavbar + main + PublicFooter
 │   │   │   ├── page.tsx              # Temporary setup / status landing page
 │   │   │   └── design-system/        # Dev-only component preview (404 in production)
-│   │   ├── (auth)/layout.tsx         # Minimal layout for future auth pages
+│   │   ├── (auth)/                   # Auth route group: layout, shared brand panel, login/, register/
 │   │   ├── (patient)/
 │   │   │   ├── layout.tsx            # DashboardLayout role="patient"
 │   │   │   └── patient/page.tsx      # Placeholder workspace
@@ -137,7 +137,7 @@ The UI is built on a small, healthcare-focused design system. Full documentation
 - **Navigation:** public links, auth links, footer links, and the patient / operator / admin dashboard menus are configured centrally in `src/constants/navigation.ts`; all paths live in `src/constants/routes.ts`. Navigation components perform no authentication; the API enforces access control.
 - **Dev preview:** `/design-system` renders every token and component for local inspection. It calls `notFound()` when `NODE_ENV === "production"` (returns 404 in production builds) and is noindexed. The landing page only links to it outside production.
 - **No fake data:** healthcare cards are presentational and accept typed props; the preview uses obvious placeholder labels (`Doctor name`, `Metric label`, `Sample action`), and nothing in the client contains mock patients, doctors, appointments, or credentials.
-- **Forms foundation:** React Hook Form + Zod field wrappers (`FormInput`, `FormPasswordInput`, `FormSelect`, `FormTextarea`) with accessible labels, descriptions, required indicators, error association, and a loading `SubmitButton`. No full login or registration form is implemented yet.
+- **Forms foundation:** React Hook Form + Zod field wrappers (`FormInput`, `FormPasswordInput`, `FormSelect`, `FormTextarea`) with accessible labels, descriptions, required indicators, error association, and a loading `SubmitButton`. The login and patient registration forms are built on these wrappers and `src/schemas/auth.ts`.
 
 ## API client
 
@@ -166,10 +166,10 @@ Full details, verified backend contract, error mapping table, and backend cookie
 
 - **Service:** `src/services/auth.service.ts` implements only verified endpoints through the shared API client — `login` (`POST /auth/login`), `register` (`POST /auth/register`), `getCurrentUser` (`GET /auth/me`), and `logout` (`POST /auth/logout`). There is no fake refresh function: the backend exposes no refresh endpoint or refresh token.
 - **Provider / hook:** `AuthProvider` (`src/providers/auth-provider.tsx`) exposes `useAuth()` with `status`, `user`, `role`, `error`, `pendingAction`, flags (`isAuthenticated`, `isLoading`, `isInitializing`, `isLoggingIn`, `isRegistering`, `isLoggingOut`), and actions (`login`, `register`, `logout`, `refreshUser`, `clearError`). It makes no request on mount unless an in-memory token exists, then validates it with one `GET /auth/me` call; there is no retry or refresh loop.
-- **Registration does not sign in:** `/auth/register` returns `{ user }` only (public role `patient`), so `register()` leaves the current session untouched; the future registration page should route to sign-in.
+- **Registration does not sign in:** `/auth/register` returns `{ user }` only (public role `patient`, no token, no email-verification step), so `register()` leaves the current session untouched. `/register` sends the patient to `/login?registered=1` after success, where the login page confirms the account is ready.
 - **Token storage:** the access JWT stays in browser memory. On reload the session ends until the backend adds HttpOnly cookie + refresh support. `logout()` always clears local state even if the stateless logout request fails.
 - **Safe errors:** `src/lib/auth/errors.ts` maps normalized `ApiError`s to fixed, user-safe messages and sanitized field errors; `login`/`register` reject with `AuthRequestError` (`.feedback`, original error kept as `cause` only). Raw server messages and stacks are never displayed.
-- **Types and schemas:** `src/types/auth.ts`, `src/constants/roles.ts`, and `src/schemas/auth.ts` share the backend's role names (`patient`, `operator`, `admin`) and login/register validation rules so future forms match the API.
+- **Types and schemas:** `src/types/auth.ts`, `src/constants/roles.ts`, and `src/schemas/auth.ts` share the backend's role names (`patient`, `operator`, `admin`) and login/register validation rules so the auth forms match the API.
 
 ## Role architecture
 
@@ -177,14 +177,14 @@ Full details, verified backend contract, error mapping table, and backend cookie
 | ------------ | ------------------------------------- | ------------------------------------------------------------------------- |
 | `(public)`   | `/`                                   | Temporary setup/status landing page (PublicNavbar + PublicFooter)         |
 | `(public)`   | `/design-system`                      | Dev-only component preview — returns 404 in production builds             |
-| `(auth)`     | *(none yet)*                          | Layout prepared for sign-in / registration                                |
+| `(auth)`     | `/login`, `/register`                 | Sign-in and patient registration (shared branded card layout)             |
 | `(patient)`  | `/patient`                            | `DashboardLayout role="patient"` + placeholder workspace                  |
 | `(operator)` | `/operator`                           | `DashboardLayout role="operator"` + placeholder workspace                 |
 | `(admin)`    | `/admin`                              | `DashboardLayout role="admin"` + placeholder workspace                    |
 
 Dashboard layouts render role-specific navigation from `DASHBOARD_NAVIGATION` (desktop sidebar from 1024px, mobile Sheet menu below it, sticky header with breadcrumbs). Future workspace routes (`/patient/appointments`, `/operator/availability`, `/admin/users`, …) are defined in `ROUTES` and render the styled 404 until their feature stages.
 
-Role-based route guards and redirects belong to the authentication stage. Access control for data and actions always remains enforced by the backend API.
+Role-based route guards and redirects are not implemented yet. Access control for data and actions always remains enforced by the backend API.
 
 ## Deployment (Vercel preparation)
 
@@ -214,11 +214,12 @@ Included:
 - Authentication foundation: typed auth contract (`src/types/auth.ts`), auth API service (`src/services/auth.service.ts`), safe error mapping (`src/lib/auth/errors.ts`), real `AuthProvider` / `useAuth()` with login, register, logout, current-user restore and session-expired handling, and [`docs/authentication.md`](docs/authentication.md)
 - Providers: `AuthProvider`, TooltipProvider, Sonner toasts, Framer Motion reduced-motion config
 - Zod schemas for login/register, React Hook Form + resolvers installed
+- Login page (`/login`) and patient registration page (`/register`) wired to the live auth API, including field-level validation, password visibility toggles, API/network error handling, and the post-registration redirect to sign-in
 - Landing page with setup status, foundation overview, workspace links, and an on-demand backend health check
 
 Not included yet (planned for later stages):
 
-- Login and registration **pages**, password recovery, and role-based route guards / redirects
+- Password recovery, email verification, and role-based route guards / redirects
 - Refresh-token flow, HttpOnly cookie sessions, and persistent login across reloads (backend does not support these yet — see [`docs/authentication.md`](docs/authentication.md))
 - Patient, operator, and admin feature modules (appointments, profiles, verification, payments, etc.)
 - `server/` changes (the backend was not modified in this stage)

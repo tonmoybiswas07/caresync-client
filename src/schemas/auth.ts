@@ -4,12 +4,13 @@ import { z } from "zod";
  * Client-side auth form schemas that mirror the backend validation rules in
  * `server/src/modules/auth/auth.validation.ts`.
  *
- * The auth forms themselves are built in the authentication stage; these
- * schemas are the shared validation contract for those forms.
+ * These schemas are the shared validation contract for the login and patient
+ * registration forms.
  */
 
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
+export const PASSWORD_REQUIREMENTS_HINT = `Use ${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} characters with uppercase, lowercase, a number, and a special character.`;
 const NAME_MAX_LENGTH = 100;
 const EMAIL_MAX_LENGTH = 254;
 
@@ -56,14 +57,24 @@ export const loginSchema = z.object({
 
 export type LoginFormValues = z.infer<typeof loginSchema>;
 
-export const registerSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, { error: "Name is required." })
-    .max(NAME_MAX_LENGTH, { error: `Name must be at most ${NAME_MAX_LENGTH} characters.` }),
-  email: emailField,
-  password: registerPasswordField,
-});
+export const registerSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, { error: "Name is required." })
+      .max(NAME_MAX_LENGTH, { error: `Name must be at most ${NAME_MAX_LENGTH} characters.` }),
+    email: emailField,
+    password: registerPasswordField,
+    /**
+     * Confirmation is a client-only field: it is validated here and never sent
+     * to `POST /auth/register`, which accepts only `{ name, email, password }`.
+     */
+    confirmPassword: z.string().min(1, { error: "Please confirm your password." }),
+  })
+  .refine((values) => values.confirmPassword === values.password, {
+    path: ["confirmPassword"],
+    error: "Passwords do not match.",
+  });
 
 export type RegisterFormValues = z.infer<typeof registerSchema>;

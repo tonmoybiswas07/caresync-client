@@ -3,15 +3,15 @@
  *
  * Route groups map to URLs as follows:
  * - `(public)`  → `/`, `/doctors`, `/departments`, `/design-system` (dev only)
- * - `(auth)`    → `/login` (implemented), `/register` (reserved for the registration stage)
+ * - `(auth)`    → `/login`, `/register` (both implemented)
  * - `(patient)` → `/patient/...`
  * - `(operator)`→ `/operator/...`
  * - `(admin)`   → `/admin/...`
  *
- * Paths other than `/`, `/design-system`, `/login`, and the role workspace
- * roots (`/patient`, `/operator`, `/admin`) are defined future destinations.
- * They are centralised here so navigation, breadcrumbs and redirects never
- * duplicate string literals.
+ * Paths other than `/`, `/design-system`, `/login`, `/register`, and the role
+ * workspace roots (`/patient`, `/operator`, `/admin`) are defined future
+ * destinations. They are centralised here so navigation, breadcrumbs and
+ * redirects never duplicate string literals.
  */
 export const ROUTES = {
   home: "/",
@@ -48,4 +48,16 @@ export const ROUTES = {
     payments: "/admin/payments",
     notifications: "/admin/notifications",
   },
+} as const;
+
+/**
+ * Query parameters used by auth redirects.
+ *
+ * `registered=1` is appended to `/login` after a successful patient
+ * registration so the login page can show a one-time success notice (the
+ * backend does not start a session on registration).
+ */
+export const AUTH_QUERY_PARAMS = {
+  registered: "registered",
+  registeredValue: "1",
 } as const;

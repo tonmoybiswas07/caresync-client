@@ -1,8 +1,8 @@
 # CareSync Client Authentication
 
-This document describes the **frontend authentication foundation** in `client/` (Stage 04, Part 03A) and the **login page** built on top of it (Part 03B). It covers the verified backend contract, type definitions, token strategy, API service, provider/hook, error handling, login UI and integration, role-based redirects, and the backend capabilities still required for persistent cookie-based sessions.
+This document describes the **frontend authentication foundation** in `client/` (Stage 04, Part 03A), the **login page** built on top of it (Part 03B), and the **patient registration page** (Part 03C). It covers the verified backend contract, type definitions, token strategy, API service, provider/hook, error handling, login and registration UI/integration, role-based redirects, and the backend capabilities still required for persistent cookie-based sessions.
 
-The `/login` page is implemented. Registration is **not** implemented yet — only the reserved `/register` route constant and navigation links exist, and the login page's "Register as a patient" link points at that reserved route.
+The `/login` and `/register` pages are implemented. `/register` creates **patient** accounts only through `POST /api/v1/auth/register`. The backend returns the created user without a token and has no email-verification step, so registration does not sign the patient in: it redirects to `/login?registered=1`, where the login page confirms the account is ready.
 
 The authoritative backend contract lives in [`server/docs/authentication.md`](../../server/docs/authentication.md) and `server/src/modules/auth/*`. If the backend changes, update this document and the client types together.
 
@@ -94,10 +94,14 @@ The client therefore **does not implement a refresh function** and does not send
 | `src/providers/auth-provider.tsx`       | `AuthProvider` and `useAuth()` hook.                                                                    |
 | `src/providers/app-providers.tsx`       | Wraps the app in `AuthProvider`; shows a session-expired toast and sends the visitor to `/login`.       |
 | `src/lib/api/client.ts`                 | Shared Axios instance; attaches bearer token; clears it once on `401`.                                  |
-| `src/schemas/auth.ts`                   | Zod form schemas mirroring backend validation (used by the login form; register schema ready).          |
+| `src/schemas/auth.ts`                   | Zod form schemas mirroring backend validation (used by the login and registration forms).              |
 | `src/app/(auth)/layout.tsx`             | Branded auth layout: logo header, centered content, trust footer.                                       |
-| `src/app/(auth)/login/page.tsx`         | `/login` server page: metadata, two-column brand panel + form card.                                     |
+| `src/app/(auth)/_components/auth-brand-panel.tsx` | Shared CareSync brand aside used by the login and registration cards.                           |
+| `src/app/(auth)/login/page.tsx`         | `/login` server page: metadata, brand panel + form card, and the post-registration notice.               |
 | `src/app/(auth)/login/_components/login-form.tsx` | Client login form: RHF + Zod, `useAuth().login`, role redirect, loading/error/success states.  |
+| `src/app/(auth)/register/page.tsx`      | `/register` server page: metadata, brand panel + patient registration card.                             |
+| `src/app/(auth)/register/_components/register-form.tsx` | Client patient registration form: RHF + Zod, `useAuth().register`, password toggles, error/success flow, signed-in guard. |
+| `src/components/forms/form-password-input.tsx` | Shared password field with accessible show/hide toggle; `visibilityLabel` customizes the toggle's accessible name. |
 | `src/config/env.ts` / `.env.example`    | `NEXT_PUBLIC_API_BASE_URL` only; no secrets.                                                           |
 
 ---
@@ -119,7 +123,7 @@ The client therefore **does not implement a refresh function** and does not send
 
 ### Why not cookies yet?
 
-HttpOnly, `Secure`, `SameSite` cookies are preferable for session persistence, but the backend does not issue or accept them today. Inventing cookie behavior on the client would be dead code and would misrepresent session lifetime. Section 8 lists the backend changes needed before the client can adopt them.
+HttpOnly, `Secure`, `SameSite` cookies are preferable for session persistence, but the backend does not issue or accept them today. Inventing cookie behavior on the client would be dead code and would misrepresent session lifetime. Section 10 lists the backend changes needed before the client can adopt them.
 
 ---
 
@@ -167,7 +171,7 @@ Loop and duplication prevention:
 - There is no automatic refresh timer or retry loop because no refresh endpoint exists.
 - Concurrent `401` responses clear the token only once (`clearAccessToken()` returns `true` only when a token was actually present), so session-expired feedback fires once.
 
-Because registration does not start a session, the future registration page should redirect to sign-in after success instead of assuming an authenticated state.
+Because registration does not start a session, `/register` redirects to `/login?registered=1` after success instead of assuming an authenticated state.
 
 ---
 
@@ -206,7 +210,7 @@ Route: `/login` (route group `(auth)`, wrapped by `src/app/(auth)/layout.tsx`).
 
 - **Layout:** branded auth header with a link back to the public site, a centered two-column card (teal-to-blue CareSync brand panel with service highlights on `lg+`, form column on all sizes), and a short trust footer. Fully responsive; single column on mobile/tablet.
 - **Form column:** eyebrow, `h1` "Welcome back", short description, email input, password input with accessible show/hide toggle (`aria-pressed`, `aria-label` "Show password" / "Hide password", `aria-controls`), full-width submit button, and the "Register as a patient" link (`ROUTES.auth.register`).
-- **Intentionally omitted:** "Remember me" (no refresh/persistent session exists in the backend) and "Forgot password?" (no password-reset endpoint exists). Both are documented backend gaps in §1.1 and §9.
+- **Intentionally omitted:** "Remember me" (no refresh/persistent session exists in the backend) and "Forgot password?" (no password-reset endpoint exists). Both are documented backend gaps in §1.1 and §10.
 - **Components reused:** `FormInput`, `FormPasswordInput`, `SubmitButton`, `Alert`, `LoadingSpinner`, `ResponsiveContainer`, `Logo`, design tokens from `globals.css`.
 
 ### 6.2 Validation
@@ -262,7 +266,85 @@ The redirect uses `router.replace`, so the login page is not left in browser his
 
 ---
 
-## 7. Environment variables
+## 7. Registration page (Part 03C)
+
+Route: `/register` (route group `(auth)`, wrapped by `src/app/(auth)/layout.tsx`).
+
+### 7.1 Backend contract used
+
+Verified in `server/src/modules/auth/*` and exercised live against `POST /api/v1/auth/register`:
+
+| Aspect | Verified behavior |
+| ------ | ----------------- |
+| Endpoint | `POST /api/v1/auth/register` (`skipAuth: true`) |
+| Request body | Exactly `{ name, email, password }` |
+| Not supported | No `phone`, `role`, or other profile field exists in the registration schema; any caller-supplied `role` is rejected with `400 ROLE_NOT_ALLOWED` |
+| Normalization | Backend trims `name`; trims and lowercases `email`; the password is sent unchanged |
+| Password storage | `scrypt` hash with a random salt; plaintext is never stored or returned |
+| Success | `201 { success: true, message: "Account registered successfully", data: { user }, meta: null }` — no access token |
+| Account defaults | `role: "patient"`, `status: "active"` |
+| Email verification | Not implemented on the backend |
+| Rate limit | 10 requests per 15 minutes per IP (`429 RATE_LIMIT_EXCEEDED`) |
+
+Because the response contains no token, registration **does not** sign the patient in, and `AuthProvider.register()` intentionally leaves the session untouched.
+
+### 7.2 Fields and UI
+
+- **Layout:** the same branded two-column auth card as login, using the shared `AuthBrandPanel` on the left (`lg+`) and the form column on the right. Single column on mobile and tablet; no horizontal overflow at 390px, 820px, or 1280px.
+- **Header:** eyebrow "Patient registration", `h1` "Create your patient account", a short description, and a note that the form creates patient accounts only.
+- **Fields (all required, matching the backend schema):**
+  - Full name — `name`, `autoComplete="name"`, trimmed
+  - Email address — `email`, `type="email"`, `autoComplete="email"`, trimmed/lowercased
+  - Password — `password`, `autoComplete="new-password"`, helper text lists the backend rules
+  - Confirm password — `confirmPassword`, `autoComplete="new-password"`, client-only (never sent)
+- **Phone number:** intentionally omitted because the backend registration schema has no phone field.
+- **Password controls:** `FormPasswordInput` provides an accessible show/hide toggle for both fields (`aria-label` "Show/Hide password" and "Show/Hide confirm password", `aria-pressed`, `aria-controls`).
+- **Submit:** `SubmitButton` shows a spinner with "Creating your account…", sets `aria-busy="true"`, and disables the button and every input while pending. A `submitLockRef` guard prevents duplicate submissions.
+- **Footer:** "Already have a CareSync account? Sign in" links to `/login`.
+
+### 7.3 Validation (client mirror of the backend)
+
+`registerSchema` in `src/schemas/auth.ts`:
+
+| Field | Rules | Messages |
+| ----- | ----- | -------- |
+| `name` | Required after trim, max 100 chars | "Name is required." / "Name must be at most 100 characters." |
+| `email` | Required, trimmed/lowercased, max 254 chars, same regex as backend | "Email address is required." / "Email must be at most 254 characters." / "Enter a valid email address." |
+| `password` | Required, 8–128 chars, lowercase, uppercase, number, special character (`[^A-Za-z0-9\s]`) | "Password is required." / "Password must be at least 8 characters long." / "Password must be at most 128 characters." / "Password must include a lowercase letter." / "…an uppercase letter." / "…a number." / "…a special character." |
+| `confirmPassword` | Required and must equal `password` | "Please confirm your password." / "Passwords do not match." |
+
+- React Hook Form uses `zodResolver(registerSchema)` with `mode: "onTouched"` and `noValidate`.
+- Changing `password` re-runs the confirmation check whenever `confirmPassword` already has a value, so a matching confirmation cannot silently become stale.
+- On invalid submit, RHF sets `aria-invalid` / `aria-describedby`, announces messages via `role="alert"`, and focuses the first invalid field.
+
+### 7.4 Submit flow and error handling
+
+1. RHF validates and normalizes the values.
+2. The form sends exactly `{ name, email, password }` to `useAuth().register()` → `POST /api/v1/auth/register`. `confirmPassword` is excluded.
+3. **Success:** the form resets, shows a "Patient account created" Sonner toast, and calls `router.replace` to `/login?registered=1` (`AUTH_QUERY_PARAMS` in `src/constants/routes.ts`). The login page reads the `registered` parameter on the server inside a `Suspense` boundary and shows an "Account created successfully" notice; the notice is hidden once a login error is displayed.
+4. **Failure:** `register()` rejects with `AuthRequestError`; the provider stores safe feedback, the form maps backend `fieldErrors` for `name`/`email`/`password` onto the matching inputs, shows an inline destructive `Alert`, and fires a Sonner error toast. Server-error fields are focused on the next animation frame, after the inputs re-enable.
+5. The provider error is cleared on entering and leaving `/register`, so feedback from one auth page never leaks into another.
+6. If an already-authenticated visitor opens `/register`, the form is replaced by a "You're signed in as {name}" panel with a link to their workspace and a Sign out button; the registration form appears once they sign out. Registration itself never changes the session.
+
+| Condition | Inline alert title | Message (inline + toast) |
+| --------- | ------------------ | ------------------------ |
+| Client validation error | — (field messages only) | Zod field messages |
+| `409 EMAIL_ALREADY_EXISTS` | "Email already registered" | "An account with this email already exists." + email field error + "Sign in instead" link |
+| `400` / `422` | "Check your details" | "Please check the highlighted fields and try again." + backend field messages |
+| `429` | "Too many attempts" | "Too many attempts. Please wait a moment and try again." |
+| Network failure | "Connection problem" | "Unable to reach CareSync. Check your connection and try again." |
+| Timeout | "Connection problem" | "The request timed out. Please try again." |
+| `5xx` / invalid response | "CareSync is temporarily unavailable" | "CareSync is having trouble right now. Please try again shortly." |
+| Other | "We couldn't create your account" | Generic safe copy from `toAuthErrorFeedback` |
+| Success | Toast "Patient account created" | "Welcome to CareSync, {name}. Sign in to continue." then the `/login?registered=1` notice |
+
+### 7.5 Verification
+
+Verified against the running API and production build in headless Chrome: empty submit, invalid email, weak password, password/confirm mismatch, both show/hide toggles, duplicate email (`409`) with field focus and "Sign in instead", successful registration → `/login?registered=1` → login → `/patient`, the already-signed-in guard and sign-out, an offline network failure, and intercepted `500`, `429`, and `400` field-error responses. `npx tsc --noEmit`, ESLint, and `npm run build` pass.
+
+---
+
+## 8. Environment variables
 
 Only one client variable is needed, and it already exists in `client/.env.example`:
 
@@ -277,7 +359,7 @@ Rules:
 
 ---
 
-## 8. Security considerations
+## 9. Security considerations
 
 - **No persistent token storage.** The access token lives in memory only; XSS cannot read it from web storage, and a reload drops the session.
 - **No secrets in the client.** Only the public API base URL is exposed. Passwords are sent over the login/register request body and never stored or logged.
@@ -293,7 +375,7 @@ Rules:
 
 ---
 
-## 9. Backend changes required for HttpOnly cookie sessions
+## 10. Backend changes required for HttpOnly cookie sessions
 
 To move from in-memory-only JWTs to secure persistent sessions, the backend should add:
 
@@ -309,6 +391,6 @@ No backend files were changed in this task.
 
 ---
 
-## 10. Next step
+## 11. Next step
 
-Implement the **Registration page** (`(auth)/register`) using `useAuth().register` and the existing `registerSchema` + React Hook Form field wrappers, with loading/disabled submit state, safe field/general error display, and a link back to login. Do not auto-login after registration (the backend returns only `{ user }`); route registration success to `/login` with a success message. Password reset stays deferred until the backend exposes an endpoint. Role-based route guards for the workspaces should follow once both forms exist.
+Role-based route guards / redirects for the `/patient`, `/operator`, and `/admin` workspaces, followed by the dashboard feature stages. Password reset and email verification remain deferred until the backend exposes endpoints for them. The current login and registration flows require no backend changes.

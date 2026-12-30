@@ -1,4 +1,4 @@
-import { BriefcaseMedical, MapPin } from "lucide-react";
+import { BriefcaseMedical, GraduationCap, MapPin } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ConsultationFee } from "@/components/healthcare/consultation-fee";
@@ -65,6 +65,9 @@ export function DoctorCard({
     typeof doctor.experienceYears === "number" && Number.isFinite(doctor.experienceYears)
       ? Math.max(0, Math.round(doctor.experienceYears))
       : null;
+  const qualifications = (doctor.qualifications ?? [])
+    .map((qualification) => qualification.trim())
+    .filter((qualification) => qualification.length > 0);
 
   return (
     <Card
@@ -105,6 +108,16 @@ export function DoctorCard({
             </div>
           </div>
         </div>
+
+        {qualifications.length > 0 ? (
+          <p className="flex items-start gap-1.5 text-sm leading-relaxed text-muted-foreground">
+            <GraduationCap
+              className="mt-0.5 size-4 shrink-0 text-primary-strong"
+              aria-hidden="true"
+            />
+            <span className="line-clamp-2">{qualifications.join(", ")}</span>
+          </p>
+        ) : null}
 
         {bio ? (
           <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">{bio}</p>

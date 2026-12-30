@@ -40,9 +40,13 @@ interface LoginPageProps {
 async function LoginFormWithNotice({ searchParams }: Pick<LoginPageProps, "searchParams">) {
   const params = await searchParams;
   const registered = params[AUTH_QUERY_PARAMS.registered];
+  const nextParam = params[AUTH_QUERY_PARAMS.next];
 
   return (
-    <LoginForm registrationSuccess={registered === AUTH_QUERY_PARAMS.registeredValue} />
+    <LoginForm
+      registrationSuccess={registered === AUTH_QUERY_PARAMS.registeredValue}
+      returnTo={typeof nextParam === "string" ? nextParam : null}
+    />
   );
 }
 

@@ -1,19 +1,12 @@
-import { UserRound } from "lucide-react";
 import type { ReactNode } from "react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ROLE_META } from "@/constants/roles";
-import { getInitials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types/auth";
 import { Breadcrumbs, type BreadcrumbItem } from "./breadcrumbs";
+import { DashboardAccount, type DashboardUser } from "./dashboard-account";
 import { MobileDashboardNavigation } from "./mobile-dashboard-navigation";
 
-/** Optional account summary rendered in the header. No placeholder user is shown when absent. */
-export interface DashboardUser {
-  name: string;
-  email?: string | null;
-  image?: string | null;
-}
+export type { DashboardUser };
 
 export interface DashboardHeaderProps {
   role: UserRole;
@@ -21,14 +14,14 @@ export interface DashboardHeaderProps {
   breadcrumbs?: readonly BreadcrumbItem[];
   /** Optional page-level header actions (e.g. a primary Button). */
   actions?: ReactNode;
-  /** Authenticated user summary. Omit until real session data is available. */
+  /** Optional fallback account summary used only when no session user exists. */
   user?: DashboardUser | null;
   className?: string;
 }
 
 /**
- * Sticky dashboard top bar with mobile navigation trigger, breadcrumbs and
- * optional actions / account summary.
+ * Sticky dashboard top bar with mobile navigation trigger, breadcrumbs,
+ * optional actions, the signed-in account summary and sign-out control.
  */
 export function DashboardHeader({
   role,
@@ -40,7 +33,6 @@ export function DashboardHeader({
   const meta = ROLE_META[role];
   const trail =
     breadcrumbs && breadcrumbs.length > 0 ? breadcrumbs : [{ label: meta.portalName }];
-  const userName = user?.name?.trim();
 
   return (
     <header
@@ -60,25 +52,7 @@ export function DashboardHeader({
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
-
-        {user ? (
-          <div className="flex items-center gap-2.5 border-l border-border pl-2 sm:pl-3">
-            <Avatar className="size-9">
-              {user.image ? <AvatarImage src={user.image} alt="" /> : null}
-              <AvatarFallback>
-                {getInitials(userName) || <UserRound className="size-4" />}
-              </AvatarFallback>
-            </Avatar>
-            <div className="hidden min-w-0 leading-tight md:block">
-              <p className="max-w-40 truncate text-sm font-medium text-foreground">
-                {userName || "Account"}
-              </p>
-              {user.email ? (
-                <p className="max-w-40 truncate text-xs text-muted-foreground">{user.email}</p>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
+        <DashboardAccount fallbackUser={user} />
       </div>
     </header>
   );

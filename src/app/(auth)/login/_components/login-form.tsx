@@ -15,6 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ROLE_META } from "@/constants/roles";
 import { ROUTES } from "@/constants/routes";
 import { AuthRequestError, toAuthErrorFeedback } from "@/lib/auth/errors";
+import { getPostLoginDestination } from "@/lib/auth/redirect";
 import { useAuth } from "@/providers/auth-provider";
 import { loginSchema, type LoginFormValues } from "@/schemas/auth";
 import type { AuthErrorState } from "@/types/auth";
@@ -28,6 +29,12 @@ export interface LoginFormProps {
    * login page confirms the account was created before the patient signs in.
    */
   registrationSuccess?: boolean;
+  /**
+   * Untrusted `next` query value from the login URL. It is validated by
+   * `getPostLoginDestination`: only a safe workspace path owned by the signed-in
+   * user's backend role is used; otherwise the role dashboard is used.
+   */
+  returnTo?: string | null;
 }
 
 /** Short, status-aware heading shared by the inline alert and error toast. */
@@ -64,8 +71,10 @@ function getLoginErrorTitle(error: AuthErrorState): string {
  *    way the backend does (trimmed/lowercased email, unchanged password).
  * 2. `useAuth().login()` calls `POST /auth/login`, stores the access token in
  *    memory and updates the provider with the safe user returned by the API.
- * 3. On success the backend-provided user's role selects the workspace route
- *    (`ROLE_META[role].homePath`). The form never reads a role from user input.
+ * 3. On success the backend-provided user's role selects the workspace route.
+ *    A safe `next` path is honored only when it belongs to that same role's
+ *    workspace; otherwise the role's dashboard home is used. The form never
+ *    reads a role from user input or the URL.
  * 4. Failures surface safe copy from the provider (`error`) and, for backend
  *    validation responses, field-level messages on the matching inputs. The
  *    same safe copy is announced through Sonner.
@@ -74,7 +83,10 @@ function getLoginErrorTitle(error: AuthErrorState): string {
  * persistent ("remember me") session, and no password-reset endpoint, so those
  * controls are omitted rather than faked.
  */
-export function LoginForm({ registrationSuccess = false }: LoginFormProps = {}) {
+export function LoginForm({
+  registrationSuccess = false,
+  returnTo = null,
+}: LoginFormProps = {}) {
   const router = useRouter();
   const {
     status,
@@ -107,9 +119,10 @@ export function LoginForm({ registrationSuccess = false }: LoginFormProps = {}) 
       return;
     }
 
-    // Role comes from the user returned by the backend, never from form input.
-    router.replace(ROLE_META[authenticatedUser.role].homePath);
-  }, [authenticatedUser, router]);
+    // Role comes from the user returned by the backend, never from form input
+    // or the URL. `returnTo` is validated and must match that role's workspace.
+    router.replace(getPostLoginDestination(authenticatedUser.role, returnTo));
+  }, [authenticatedUser, returnTo, router]);
 
   const applyServerFieldErrors = (feedback: AuthErrorState) => {
     const fieldErrors = LOGIN_FIELDS.flatMap((field) => {

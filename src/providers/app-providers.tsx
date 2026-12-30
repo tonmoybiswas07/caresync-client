@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ROUTES } from "@/constants/routes";
+import { buildLoginHref } from "@/lib/auth/redirect";
 import { subscribeToSessionExpired } from "@/lib/auth/session";
 import { AuthProvider } from "@/providers/auth-provider";
 
@@ -35,7 +36,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
         description: "Please sign in again to continue.",
       });
       if (pathname !== ROUTES.auth.login) {
-        router.replace(ROUTES.auth.login);
+        // Keep a safe return path when the expired session was on a role
+        // workspace page; other paths fall back to plain `/login`.
+        const search = typeof window === "undefined" ? "" : window.location.search;
+        router.replace(buildLoginHref(pathname ? `${pathname}${search}` : null));
       }
     });
   }, [pathname, router]);

@@ -7,17 +7,22 @@
  * - `(patient)` → `/patient/...`
  * - `(operator)`→ `/operator/...`
  * - `(admin)`   → `/admin/...`
+ * - standalone  → `/unauthorized` (access-denied page)
  *
- * Paths other than `/`, `/design-system`, `/login`, `/register`, and the role
- * workspace roots (`/patient`, `/operator`, `/admin`) are defined future
- * destinations. They are centralised here so navigation, breadcrumbs and
- * redirects never duplicate string literals.
+ * Implemented pages are `/`, `/design-system` (development), `/login`,
+ * `/register`, `/unauthorized`, and the protected role workspace roots
+ * (`/patient`, `/operator`, `/admin`). The `/patient/dashboard`,
+ * `/operator/dashboard`, and `/admin/dashboard` paths redirect to those
+ * canonical roots. Other workspace paths are defined future destinations.
+ * They are centralised here so navigation, breadcrumbs and redirects never
+ * duplicate string literals.
  */
 export const ROUTES = {
   home: "/",
   doctors: "/doctors",
   departments: "/departments",
   designSystem: "/design-system",
+  unauthorized: "/unauthorized",
   auth: {
     login: "/login",
     register: "/register",
@@ -53,11 +58,15 @@ export const ROUTES = {
 /**
  * Query parameters used by auth redirects.
  *
- * `registered=1` is appended to `/login` after a successful patient
- * registration so the login page can show a one-time success notice (the
- * backend does not start a session on registration).
+ * - `registered=1` is appended to `/login` after a successful patient
+ *   registration so the login page can show a one-time success notice (the
+ *   backend does not start a session on registration).
+ * - `next` carries a validated, app-relative workspace path (for example
+ *   `/patient/appointments`) so a visitor who was sent to `/login` from a
+ *   protected page can return there after signing in with the matching role.
  */
 export const AUTH_QUERY_PARAMS = {
   registered: "registered",
   registeredValue: "1",
+  next: "next",
 } as const;

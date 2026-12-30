@@ -19,14 +19,21 @@ export interface UseAsyncResourceResult<T> {
   reload: () => void;
 }
 
+const INITIAL_STATE: AsyncResourceState<never> = {
+  status: "loading",
+  data: null,
+  errorMessage: null,
+};
+
 const DEFAULT_ERROR_MESSAGE =
   "Something went wrong while loading this section. Please try again.";
 
 /**
  * Runs a public, abortable data loader on mount and exposes a retry action.
  *
- * - Starts in `loading` and only calls `setState` asynchronously, so it is safe
- *   for statically prerendered pages and does not fetch during the server build.
+ * - Starts in `loading` and only calls `setState` asynchronously from the
+ *   request callbacks, so it is safe for statically prerendered pages and does
+ *   not fetch during the server build.
  * - Aborts the in-flight request on unmount or before a new run, and ignores
  *   stale responses so a slow earlier request can never overwrite a newer one.
  * - `loader` must be a stable function (e.g. declared at module scope);
@@ -38,64 +45,47 @@ const DEFAULT_ERROR_MESSAGE =
 export function useAsyncResource<T>(
   loader: (signal: AbortSignal) => Promise<T>,
 ): UseAsyncResourceResult<T> {
-  const [state, setState] = useState<AsyncResourceState<T>>({
-    status: "loading",
-    data: null,
-    errorMessage: null,
-  });
+  const [state, setState] = useState<AsyncResourceState<T>>(INITIAL_STATE);
+  const [reloadToken, setReloadToken] = useState(0);
   const requestIdRef = useRef(0);
-  const abortRef = useRef<AbortController | null>(null);
-
-  const load = useCallback(
-    (showLoading: boolean) => {
-      abortRef.current?.abort();
-
-      const controller = new AbortController();
-      abortRef.current = controller;
-      requestIdRef.current += 1;
-      const requestId = requestIdRef.current;
-
-      if (showLoading) {
-        setState({ status: "loading", data: null, errorMessage: null });
-      }
-
-      loader(controller.signal).then(
-        (data) => {
-          if (controller.signal.aborted || requestIdRef.current !== requestId) {
-            return;
-          }
-          setState({ status: "success", data, errorMessage: null });
-        },
-        (error: unknown) => {
-          if (controller.signal.aborted || requestIdRef.current !== requestId) {
-            return;
-          }
-          // Canceled requests (unmount or superseded by a reload) are not errors.
-          if (error instanceof ApiError && error.kind === "canceled") {
-            return;
-          }
-          setState({
-            status: "error",
-            data: null,
-            errorMessage: getApiErrorMessage(error, DEFAULT_ERROR_MESSAGE),
-          });
-        },
-      );
-    },
-    [loader],
-  );
 
   useEffect(() => {
-    // Initial load: state already starts as `loading`, so no synchronous update.
-    load(false);
+    const controller = new AbortController();
+    requestIdRef.current += 1;
+    const requestId = requestIdRef.current;
+
+    loader(controller.signal).then(
+      (data) => {
+        if (controller.signal.aborted || requestIdRef.current !== requestId) {
+          return;
+        }
+        setState({ status: "success", data, errorMessage: null });
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted || requestIdRef.current !== requestId) {
+          return;
+        }
+        // Canceled requests (unmount or superseded by a reload) are not errors.
+        if (error instanceof ApiError && error.kind === "canceled") {
+          return;
+        }
+        setState({
+          status: "error",
+          data: null,
+          errorMessage: getApiErrorMessage(error, DEFAULT_ERROR_MESSAGE),
+        });
+      },
+    );
+
     return () => {
-      abortRef.current?.abort();
+      controller.abort();
     };
-  }, [load]);
+  }, [loader, reloadToken]);
 
   const reload = useCallback(() => {
-    load(true);
-  }, [load]);
+    setState(INITIAL_STATE);
+    setReloadToken((token) => token + 1);
+  }, []);
 
   return { ...state, reload };
 }

@@ -3,9 +3,9 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { TYPOGRAPHY } from "@/constants/typography";
 import { buildDoctorsHref } from "@/lib/doctor-search";
-import { getSpecialtyIcon } from "@/lib/specialty-icon";
 import { cn } from "@/lib/utils";
 import type { Department } from "@/types/department";
+import { SpecialtyIcon } from "./specialty-icon";
 
 export interface SpecialtyCardProps {
   /** Live department record from `GET /api/v1/departments`. */
@@ -20,7 +20,6 @@ export interface SpecialtyCardProps {
  * card so the whole surface is clickable with a single keyboard stop.
  */
 export function SpecialtyCard({ department, className }: SpecialtyCardProps) {
-  const Icon = getSpecialtyIcon(department);
   const description = department.description?.trim();
   const href = buildDoctorsHref({ specialization: department.name });
 
@@ -36,7 +35,7 @@ export function SpecialtyCard({ department, className }: SpecialtyCardProps) {
           className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-primary-strong transition-colors group-hover:bg-primary-strong group-hover:text-primary-foreground"
           aria-hidden="true"
         >
-          <Icon className="size-6" />
+          <SpecialtyIcon name={department.name} icon={department.icon} className="size-6" />
         </span>
 
         <div className="flex-1 space-y-1.5">

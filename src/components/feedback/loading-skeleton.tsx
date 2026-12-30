@@ -9,6 +9,12 @@ export interface LoadingSkeletonProps {
   count?: number;
   /** Accessible description of what is loading. */
   label?: string;
+  /**
+   * Render only the visual placeholder, without `role="status"` or a label.
+   * Use when a parent container already announces the loading state (for
+   * example a grid of skeleton cards).
+   */
+  decorative?: boolean;
   className?: string;
 }
 
@@ -27,14 +33,13 @@ export function LoadingSkeleton({
   variant = "text",
   count = 3,
   label = "Loading content",
+  decorative = false,
   className,
 }: LoadingSkeletonProps) {
   const rows = Math.max(1, Math.min(count, 6));
 
-  return (
-    <div role="status" aria-live="polite" className={cn("w-full", className)}>
-      <span className="sr-only">{label}</span>
-
+  const body = (
+    <>
       {variant === "text" ? (
         <div className="space-y-2.5" aria-hidden="true">
           {Array.from({ length: rows }).map((_, index) => (
@@ -105,6 +110,21 @@ export function LoadingSkeleton({
           ))}
         </div>
       ) : null}
+    </>
+  );
+
+  if (decorative) {
+    return (
+      <div aria-hidden="true" className={cn("w-full", className)}>
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <div role="status" aria-live="polite" className={cn("w-full", className)}>
+      <span className="sr-only">{label}</span>
+      {body}
     </div>
   );
 }

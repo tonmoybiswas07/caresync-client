@@ -6,12 +6,16 @@ import {
   CalendarClock,
   CreditCard,
   House,
+  Layers,
   LayoutDashboard,
+  LogIn,
   Pill,
   Stethoscope,
   UserCog,
   UserRound,
+  UserPlus,
   Users,
+  Workflow,
   type LucideIcon,
 } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
@@ -23,6 +27,11 @@ export interface NavItem {
   icon: LucideIcon;
   /** Match the pathname exactly (used for workspace dashboard roots). */
   exact?: boolean;
+  /**
+   * Fragment for a homepage section link (e.g. `#specialties`). Such items are
+   * active only on `/` while that fragment is the current hash.
+   */
+  hash?: string;
   description?: string;
 }
 
@@ -30,6 +39,20 @@ export interface FooterLink {
   label: string;
   href: string;
 }
+
+/** Section ids rendered on the public homepage; used by in-page links. */
+export const HOME_SECTION_IDS = {
+  specialties: "specialties",
+  featuredDoctors: "featured-doctors",
+  howItWorks: "how-it-works",
+} as const;
+
+/** Homepage section links (`/#specialties`, `/#featured-doctors`, `/#how-it-works`). */
+export const HOME_SECTION_LINKS = {
+  specialties: `${ROUTES.home}#${HOME_SECTION_IDS.specialties}`,
+  featuredDoctors: `${ROUTES.home}#${HOME_SECTION_IDS.featuredDoctors}`,
+  howItWorks: `${ROUTES.home}#${HOME_SECTION_IDS.howItWorks}`,
+} as const;
 
 /** Primary public navigation shown in the navbar and mobile sheet. */
 export const PUBLIC_NAV_ITEMS: readonly NavItem[] = [
@@ -41,30 +64,58 @@ export const PUBLIC_NAV_ITEMS: readonly NavItem[] = [
     description: "Search verified specialists",
   },
   {
-    label: "Departments",
-    href: ROUTES.departments,
-    icon: Building2,
+    label: "Specialties",
+    href: HOME_SECTION_LINKS.specialties,
+    icon: Layers,
+    hash: `#${HOME_SECTION_IDS.specialties}`,
     description: "Browse care areas",
+  },
+  {
+    label: "How It Works",
+    href: HOME_SECTION_LINKS.howItWorks,
+    icon: Workflow,
+    hash: `#${HOME_SECTION_IDS.howItWorks}`,
+    description: "Three steps from search to consultation",
   },
 ];
 
 /** Account entry points shown in the public navigation. */
 export const AUTH_NAV_ITEMS = [
-  { label: "Login", href: ROUTES.auth.login, icon: UserRound },
-  { label: "Register", href: ROUTES.auth.register, icon: UserRound },
+  { label: "Login", href: ROUTES.auth.login, icon: LogIn },
+  { label: "Register", href: ROUTES.auth.register, icon: UserPlus },
 ] as const satisfies readonly NavItem[];
+
+/**
+ * Navbar "Book Appointment" destination.
+ *
+ * Booking requires a patient account, so guests are sent to the working
+ * registration page. Signed-in visitors are sent to the doctor directory
+ * (`/doctors`), where a doctor can be chosen once the listing route ships.
+ */
+export const BOOK_APPOINTMENT_NAV = {
+  label: "Book Appointment",
+  guestHref: ROUTES.auth.register,
+  authenticatedHref: ROUTES.doctors,
+} as const;
 
 export const FOOTER_QUICK_LINKS: readonly FooterLink[] = [
   { label: "Home", href: ROUTES.home },
+  { label: "How It Works", href: HOME_SECTION_LINKS.howItWorks },
+  { label: "Specialties", href: HOME_SECTION_LINKS.specialties },
   { label: "Find Doctors", href: ROUTES.doctors },
-  { label: "Departments", href: ROUTES.departments },
 ];
 
-export const FOOTER_PATIENT_LINKS: readonly FooterLink[] = [
-  { label: "Patient dashboard", href: ROUTES.patient.home },
-  { label: "Appointments", href: ROUTES.patient.appointments },
-  { label: "Prescriptions", href: ROUTES.patient.prescriptions },
-  { label: "Notifications", href: ROUTES.patient.notifications },
+export const FOOTER_DOCTOR_LINKS: readonly FooterLink[] = [
+  { label: "Find Doctors", href: ROUTES.doctors },
+  { label: "Browse Specialties", href: HOME_SECTION_LINKS.specialties },
+  { label: "Featured Doctors", href: HOME_SECTION_LINKS.featuredDoctors },
+  { label: "How It Works", href: HOME_SECTION_LINKS.howItWorks },
+];
+
+export const FOOTER_ACCOUNT_LINKS: readonly FooterLink[] = [
+  { label: "Login", href: ROUTES.auth.login },
+  { label: "Create Patient Account", href: ROUTES.auth.register },
+  { label: "Patient Dashboard", href: ROUTES.patient.home },
 ];
 
 /**
@@ -123,4 +174,37 @@ export function isNavItemActive(
   }
 
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Fragments owned by homepage section links in the public navigation. */
+const PUBLIC_SECTION_HASHES: ReadonlySet<string> = new Set(
+  PUBLIC_NAV_ITEMS.flatMap((item) => (item.hash ? [item.hash] : [])),
+);
+
+/**
+ * Active state for the public navbar.
+ *
+ * - A section link (`/#specialties`, `/#how-it-works`) is active only on `/`
+ *   while its fragment is the current hash.
+ * - Home is active on `/` unless a section link owns the current hash.
+ * - Every other item uses the standard pathname matching.
+ */
+export function isPublicNavItemActive(
+  pathname: string | null,
+  hash: string,
+  item: Pick<NavItem, "href" | "exact" | "hash">,
+): boolean {
+  if (!pathname) {
+    return false;
+  }
+
+  if (item.hash) {
+    return pathname === ROUTES.home && hash === item.hash;
+  }
+
+  if (item.href === ROUTES.home) {
+    return pathname === ROUTES.home && !PUBLIC_SECTION_HASHES.has(hash);
+  }
+
+  return isNavItemActive(pathname, item);
 }

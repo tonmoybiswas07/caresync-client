@@ -16,6 +16,7 @@ import { LogoutButton } from "@/components/auth/logout-button";
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { Logo } from "@/components/shared/logo";
 import { ResponsiveContainer } from "@/components/shared/responsive-container";
+import { SiteLink } from "@/components/shared/site-link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -46,6 +47,7 @@ import {
 import { ROLE_META, isUserRole } from "@/constants/roles";
 import { ROUTES } from "@/constants/routes";
 import { useHash } from "@/hooks/use-hash";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { getInitials } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -73,7 +75,15 @@ function getDashboardHref(role: UserRole | null): string {
 export function PublicNavbar() {
   const pathname = usePathname();
   const hash = useHash();
+  const hydrated = useHydrated();
   const { isAuthenticated, user, role } = useAuth();
+
+  // Prerendered pages shared by many URLs (such as the 404 page) cannot know
+  // the requested pathname on the server. Defer pathname-based active states
+  // until after hydration so the first client render matches the server HTML,
+  // then mark the current item. Hash-based section states are already
+  // hydration-safe through `useHash`.
+  const activePathname = hydrated ? pathname : null;
   const { signOut, isSigningOut } = useSignOut();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -88,8 +98,8 @@ export function PublicNavbar() {
   const bookHref = signedIn
     ? BOOK_APPOINTMENT_NAV.authenticatedHref
     : BOOK_APPOINTMENT_NAV.guestHref;
-  const dashboardActive = signedIn && isNavItemActive(pathname, { href: dashboardHref });
-  const bookActive = isNavItemActive(pathname, { href: bookHref });
+  const dashboardActive = signedIn && isNavItemActive(activePathname, { href: dashboardHref });
+  const bookActive = isNavItemActive(activePathname, { href: bookHref });
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
@@ -98,9 +108,9 @@ export function PublicNavbar() {
 
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
           {PUBLIC_NAV_ITEMS.map((item) => {
-            const active = isPublicNavItemActive(pathname, hash, item);
+            const active = isPublicNavItemActive(activePathname, hash, item);
             return (
-              <Link
+              <SiteLink
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
@@ -118,7 +128,7 @@ export function PublicNavbar() {
                     className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-primary-strong"
                   />
                 ) : null}
-              </Link>
+              </SiteLink>
             );
           })}
         </nav>
@@ -128,7 +138,7 @@ export function PublicNavbar() {
             <>
               <Link
                 href={loginItem.href}
-                aria-current={isNavItemActive(pathname, loginItem) ? "page" : undefined}
+                aria-current={isNavItemActive(activePathname, loginItem) ? "page" : undefined}
                 className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "h-9 px-3.5")}
               >
                 <LogIn className="size-4" aria-hidden="true" />
@@ -238,7 +248,7 @@ export function PublicNavbar() {
           <SheetContent side="right" className="w-[min(20rem,85vw)] sm:max-w-xs">
             <SheetHeader className="border-b border-border text-left">
               <SheetTitle>
-                <Logo />
+                <Logo onNavigate={closeMobile} />
               </SheetTitle>
               <SheetDescription className="sr-only">
                 CareSync site navigation and account links
@@ -248,10 +258,10 @@ export function PublicNavbar() {
             <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-5 pb-6">
               <nav aria-label="Mobile primary" className="flex flex-col gap-1">
                 {PUBLIC_NAV_ITEMS.map((item) => {
-                  const active = isPublicNavItemActive(pathname, hash, item);
+                  const active = isPublicNavItemActive(activePathname, hash, item);
                   const Icon = item.icon;
                   return (
-                    <Link
+                    <SiteLink
                       key={item.href}
                       href={item.href}
                       onClick={closeMobile}
@@ -274,7 +284,7 @@ export function PublicNavbar() {
                       {active ? (
                         <span className="size-1.5 rounded-full bg-primary-strong" aria-hidden="true" />
                       ) : null}
-                    </Link>
+                    </SiteLink>
                   );
                 })}
               </nav>
@@ -325,7 +335,7 @@ export function PublicNavbar() {
                   <Link
                     href={loginItem.href}
                     onClick={closeMobile}
-                    aria-current={isNavItemActive(pathname, loginItem) ? "page" : undefined}
+                    aria-current={isNavItemActive(activePathname, loginItem) ? "page" : undefined}
                     className={cn(buttonVariants({ variant: "outline" }), "w-full")}
                   >
                     <LogIn className="size-4" aria-hidden="true" />

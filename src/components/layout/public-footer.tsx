@@ -1,7 +1,7 @@
 import { HeartPulse } from "lucide-react";
-import Link from "next/link";
 import { Logo } from "@/components/shared/logo";
 import { ResponsiveContainer } from "@/components/shared/responsive-container";
+import { SiteLink } from "@/components/shared/site-link";
 import {
   FOOTER_ACCOUNT_LINKS,
   FOOTER_DOCTOR_LINKS,
@@ -17,12 +17,12 @@ function FooterLinkList({ title, links }: { title: string; links: readonly Foote
       <ul className="space-y-2.5">
         {links.map((link) => (
           <li key={`${title}-${link.href}`}>
-            <Link
+            <SiteLink
               href={link.href}
               className="rounded-sm text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
             >
               {link.label}
-            </Link>
+            </SiteLink>
           </li>
         ))}
       </ul>

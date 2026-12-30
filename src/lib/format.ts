@@ -99,16 +99,24 @@ export function formatTimeRange(
   return start ?? end;
 }
 
-/** Returns up to `max` uppercase initials for an avatar fallback. */
+/** Leading titles skipped when deriving avatar initials ("Dr. Farzana Akter" → "FA"). */
+const HONORIFIC_PATTERN = /^(dr|prof|mr|mrs|ms|mx|miss)\.?$/i;
+
+/**
+ * Returns up to `max` uppercase initials for an avatar fallback. A leading
+ * honorific (`Dr.`, `Prof.`, …) is ignored when a name follows it, so doctors
+ * show their given/family initials instead of "DF".
+ */
 export function getInitials(name: string | null | undefined, max = 2): string {
   if (!name) {
     return "";
   }
 
-  return name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const meaningful =
+    parts.length > 1 && HONORIFIC_PATTERN.test(parts[0]) ? parts.slice(1) : parts;
+
+  return meaningful
     .slice(0, max)
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");

@@ -1,10 +1,20 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { HASH_CHANGE_EVENT } from "@/lib/home-navigation";
 
 function subscribeToHash(onStoreChange: () => void): () => void {
+  // `hashchange` covers native anchor clicks and back/forward; `popstate`
+  // covers history traversal; `HASH_CHANGE_EVENT` covers in-place fragment
+  // resets performed with `history.pushState`.
   window.addEventListener("hashchange", onStoreChange);
-  return () => window.removeEventListener("hashchange", onStoreChange);
+  window.addEventListener("popstate", onStoreChange);
+  window.addEventListener(HASH_CHANGE_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("hashchange", onStoreChange);
+    window.removeEventListener("popstate", onStoreChange);
+    window.removeEventListener(HASH_CHANGE_EVENT, onStoreChange);
+  };
 }
 
 function getHashSnapshot(): string {

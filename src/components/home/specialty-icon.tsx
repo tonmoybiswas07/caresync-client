@@ -32,9 +32,11 @@ const SPECIALTY_ICON_RULES: ReadonlyArray<{ pattern: RegExp; Icon: typeof HeartP
   { pattern: /pulmo|respir|lung|chest/i, Icon: Activity },
   { pattern: /endo|diabet|hormone|thyroid/i, Icon: Activity },
   { pattern: /immun|allerg|vaccin/i, Icon: Syringe },
+  // Checked before "medicine"/"drug" so "General Medicine" with an explicit
+  // "stethoscope" label keeps the stethoscope instead of a pill icon.
+  { pattern: /stethoscope|general|family|internal|primary/i, Icon: Stethoscope },
   { pattern: /pharma|medicine|drug/i, Icon: Pill },
   { pattern: /lab|patholog|diagnos/i, Icon: Microscope },
-  { pattern: /general|family|internal|primary/i, Icon: Stethoscope },
 ];
 
 export interface SpecialtyIconProps {

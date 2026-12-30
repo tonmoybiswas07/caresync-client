@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, getApiErrorMessage } from "@/lib/api/errors";
+import { ApiError } from "@/lib/api/errors";
 
 export type AsyncResourceStatus = "loading" | "success" | "error";
 
@@ -27,6 +27,27 @@ const INITIAL_STATE: AsyncResourceState<never> = {
 
 const DEFAULT_ERROR_MESSAGE =
   "Something went wrong while loading this section. Please try again.";
+const NETWORK_ERROR_MESSAGE =
+  "We couldn't reach CareSync. Check your internet connection and try again.";
+const SERVER_ERROR_MESSAGE =
+  "CareSync is having trouble loading this right now. Please try again in a moment.";
+
+/**
+ * Visitor-friendly message for public sections. Low-level API copy (which
+ * mentions servers and request codes) is only appropriate for internal tools,
+ * so network/timeout and server failures are translated here.
+ */
+function getSectionErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.kind === "network" || error.kind === "timeout") {
+      return NETWORK_ERROR_MESSAGE;
+    }
+    if (error.kind === "server") {
+      return SERVER_ERROR_MESSAGE;
+    }
+  }
+  return DEFAULT_ERROR_MESSAGE;
+}
 
 /**
  * Runs a public, abortable data loader on mount and exposes a retry action.
@@ -72,7 +93,7 @@ export function useAsyncResource<T>(
         setState({
           status: "error",
           data: null,
-          errorMessage: getApiErrorMessage(error, DEFAULT_ERROR_MESSAGE),
+          errorMessage: getSectionErrorMessage(error),
         });
       },
     );

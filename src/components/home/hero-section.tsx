@@ -10,6 +10,7 @@ import Image from "next/image";
 import Link from "next/link";
 import heroImage from "../../../public/images/hero-consultation.webp";
 import { ResponsiveContainer } from "@/components/shared/responsive-container";
+import { SiteLink } from "@/components/shared/site-link";
 import { buttonVariants } from "@/components/ui/button";
 import { HOME_SECTION_LINKS } from "@/constants/navigation";
 import { ROUTES } from "@/constants/routes";
@@ -65,7 +66,7 @@ export function HeroSection() {
               Find Doctors
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
-            <Link
+            <SiteLink
               href={HOME_SECTION_LINKS.howItWorks}
               className={cn(
                 buttonVariants({ variant: "outline", size: "lg" }),
@@ -74,7 +75,7 @@ export function HeroSection() {
             >
               How It Works
               <ArrowDown className="size-4" aria-hidden="true" />
-            </Link>
+            </SiteLink>
           </div>
 
           <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2.5 text-sm text-muted-foreground">

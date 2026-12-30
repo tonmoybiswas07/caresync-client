@@ -1,5 +1,5 @@
 import { HeartPulse } from "lucide-react";
-import Link from "next/link";
+import { SiteLink } from "@/components/shared/site-link";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/utils";
 
@@ -7,14 +7,21 @@ export interface LogoProps {
   className?: string;
   /** Hide the wordmark when only the brand mark should be shown. */
   showWordmark?: boolean;
+  /** Called when the logo is clicked (e.g. to close a mobile menu). */
+  onNavigate?: () => void;
 }
 
-/** CareSync brand mark linking to the public home page. */
-export function Logo({ className, showWordmark = true }: LogoProps) {
+/**
+ * CareSync brand mark linking to the public home page. Uses `SiteLink` so a
+ * click while a homepage section fragment is active returns to the top in
+ * place instead of leaving the page scrolled below the header.
+ */
+export function Logo({ className, showWordmark = true, onNavigate }: LogoProps) {
   return (
-    <Link
+    <SiteLink
       href={ROUTES.home}
       aria-label="CareSync home"
+      onClick={onNavigate ? () => onNavigate() : undefined}
       className={cn(
         "group inline-flex items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         className,
@@ -31,6 +38,6 @@ export function Logo({ className, showWordmark = true }: LogoProps) {
           CareSync
         </span>
       ) : null}
-    </Link>
+    </SiteLink>
   );
 }

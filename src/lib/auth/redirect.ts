@@ -116,3 +116,48 @@ export function buildLoginHref(returnTo?: string | null): string {
   const params = new URLSearchParams({ [AUTH_QUERY_PARAMS.next]: safePath });
   return `${ROUTES.auth.login}?${params.toString()}`;
 }
+
+/**
+ * Maximum time the one-shot sign-out marker stays armed. Guards consume it on
+ * the very next unauthenticated redirect (normally within the same update as
+ * the sign-out), so this only matters if no guarded layout was mounted.
+ */
+const SIGN_OUT_MARKER_TTL_MS = 5_000;
+
+let signOutRedirectPending = false;
+let signOutRedirectTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Marks that the next unauthenticated guard redirect is caused by an explicit
+ * sign-out, so it must land on plain `/login` instead of preserving a return
+ * path to the workspace the user just left. The marker is one-shot: later
+ * visits to protected pages keep the normal `/login?next=…` behavior.
+ */
+export function markSignOutRedirect(): void {
+  signOutRedirectPending = true;
+
+  if (signOutRedirectTimer !== null) {
+    clearTimeout(signOutRedirectTimer);
+  }
+  signOutRedirectTimer = setTimeout(() => {
+    signOutRedirectPending = false;
+    signOutRedirectTimer = null;
+  }, SIGN_OUT_MARKER_TTL_MS);
+}
+
+/**
+ * Resolves the `/login` URL for an unauthenticated guard redirect. Consumes a
+ * pending sign-out marker once; otherwise behaves like `buildLoginHref`.
+ */
+export function resolveGuardLoginHref(returnTo?: string | null): string {
+  if (signOutRedirectPending) {
+    signOutRedirectPending = false;
+    if (signOutRedirectTimer !== null) {
+      clearTimeout(signOutRedirectTimer);
+      signOutRedirectTimer = null;
+    }
+    return ROUTES.auth.login;
+  }
+
+  return buildLoginHref(returnTo);
+}

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { Button } from "@/components/ui/button";
 import { ROUTES } from "@/constants/routes";
+import { markSignOutRedirect } from "@/lib/auth/redirect";
 import { useAuth } from "@/providers/auth-provider";
 
 type ButtonVariant = NonNullable<ComponentProps<typeof Button>["variant"]>;
@@ -49,6 +50,10 @@ export function LogoutButton({
     pendingRef.current = true;
 
     try {
+      // Tell guards that the redirect triggered by this sign-out must land on
+      // plain `/login` rather than `/login?next=<the page being left>`.
+      markSignOutRedirect();
+
       // Provider clears local session in `finally` and never rejects.
       await logout();
       router.replace(ROUTES.auth.login);

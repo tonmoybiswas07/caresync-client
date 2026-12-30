@@ -2,7 +2,7 @@
 
 Next.js (App Router) frontend for **CareSync — Next-Gen Telehealth & Specialist Care Booking**.
 
-This package contains the frontend foundation and design system plus the authentication foundation: routing, theme tokens, shadcn/ui primitives, shared, healthcare, form, and dashboard components, public navigation, providers, validation schemas, a centralized API client wired to the real CareSync backend, and an `AuthProvider` / `useAuth()` layer backed by the verified auth endpoints. The **login** and **patient registration** pages are implemented on top of it. Booking, payments, and full dashboards are intentionally **not** implemented yet — there are no mock users, fake records, or placeholder credentials in this codebase.
+This package contains the frontend foundation and design system plus the authentication system: routing, theme tokens, shadcn/ui primitives, shared, healthcare, form, and dashboard components, public navigation, providers, validation schemas, a centralized API client wired to the real CareSync backend, and an `AuthProvider` / `useAuth()` layer backed by the verified auth endpoints. The **login**, **patient registration**, **access-denied (`/unauthorized`)**, and **protected patient / operator / admin workspaces** are implemented on top of it, with role-based route guards, safe return-path redirects, and logout. Feature pages inside the workspaces (appointments, profiles, user management, etc.) and booking/payments are intentionally **not** implemented yet — there are no mock users, fake records, or placeholder credentials in this codebase.
 
 - **Framework:** Next.js 16.5.3 (App Router, React 19, Turbopack) with Cache Components and Partial Prefetching enabled
 - **Language:** TypeScript (strict)
@@ -85,14 +85,15 @@ client/
 │   │   │   └── design-system/        # Dev-only component preview (404 in production)
 │   │   ├── (auth)/                   # Auth route group: layout, shared brand panel, login/, register/
 │   │   ├── (patient)/
-│   │   │   ├── layout.tsx            # DashboardLayout role="patient"
+│   │   │   ├── layout.tsx            # RoleGuard(["patient"]) → DashboardLayout role="patient"
 │   │   │   └── patient/page.tsx      # Placeholder workspace
 │   │   ├── (operator)/
-│   │   │   ├── layout.tsx            # DashboardLayout role="operator"
+│   │   │   ├── layout.tsx            # RoleGuard(["operator"]) → DashboardLayout role="operator"
 │   │   │   └── operator/page.tsx     # Placeholder workspace
 │   │   ├── (admin)/
-│   │   │   ├── layout.tsx            # DashboardLayout role="admin"
+│   │   │   ├── layout.tsx            # RoleGuard(["admin"]) → DashboardLayout role="admin"
 │   │   │   └── admin/page.tsx        # Placeholder workspace
+│   │   ├── unauthorized/             # Standalone /unauthorized access-denied page + panel
 │   │   ├── layout.tsx                # Root layout: metadata, providers
 │   │   ├── loading.tsx               # Global loading UI
 │   │   ├── error.tsx                 # Route error boundary
@@ -103,7 +104,8 @@ client/
 │   ├── components/
 │   │   ├── ui/                       # shadcn/ui primitives (Base UI) + sonner
 │   │   ├── layout/                   # PublicNavbar, PublicFooter
-│   │   ├── dashboard/                # DashboardSidebar, DashboardHeader, DashboardLayout, MobileDashboardNavigation, Breadcrumbs
+│   │   ├── auth/                     # ProtectedRoute, RoleGuard, AuthLoading, LogoutButton
+│   │   ├── dashboard/                # DashboardSidebar, DashboardHeader, DashboardAccount, DashboardLayout, MobileDashboardNavigation, Breadcrumbs
 │   │   ├── shared/                   # Logo, PageHeader, SectionHeading, FormField, StatusBadge, SearchInput, PaginationControls, ConfirmDialog, ResponsiveContainer, ApiStatusCard, PortalPlaceholder
 │   │   ├── feedback/                 # LoadingSpinner, LoadingSkeleton, EmptyState, ErrorState
 │   │   ├── healthcare/               # DoctorCard, DoctorAvatar, DoctorRating, SpecializationBadge, AppointmentStatusBadge, AppointmentCard, ConsultationFee, DashboardStatCard
@@ -113,7 +115,7 @@ client/
 │   ├── hooks/                        # useApiHealth
 │   ├── lib/
 │   │   ├── api/                      # Axios client, interceptors, ApiError, response guards
-│   │   ├── auth/                     # In-memory token store, session-expired events, safe auth error mapping
+│   │   ├── auth/                     # In-memory token store, session-expired events, safe auth errors, redirect/return-path validation
 │   │   ├── format.ts                 # formatCurrency, formatDate, formatTime, formatTimeRange, getInitials, humanizeEnum
 │   │   └── utils.ts                  # cn() helper
 │   ├── providers/                    # AppProviders (MotionConfig, TooltipProvider, AuthProvider, Toaster)
@@ -146,7 +148,7 @@ All requests go through the single Axios instance in `src/lib/api/client.ts`:
 - `baseURL` comes from `env.apiBaseUrl` (`NEXT_PUBLIC_API_BASE_URL`), timeout 15s, JSON headers, `withCredentials: false`.
 - **No automatic retries** and **no console logging** of requests, tokens, or payloads.
 - **JWT hook:** the request interceptor attaches `Authorization: Bearer <token>` when an access token is present. Pass `skipAuth: true` in the request config for login/register and public probes so no token is sent and a `401` does not trigger a session-expired event.
-- **Session handling:** the access token lives in browser memory only (`src/lib/auth/session.ts`) — it is never written to `localStorage`, `sessionStorage`, or cookies, and the store is a no-op during SSR. On a `401` for an authenticated request, the token is cleared once and `notifySessionExpired()` fires; `AppProviders` shows a Sonner toast and `AuthProvider` moves to `unauthenticated`. A full page reload therefore starts a new signed-out session because the backend has no refresh endpoint or HttpOnly cookie flow yet.
+- **Session handling:** the access token lives in browser memory only (`src/lib/auth/session.ts`) — it is never written to `localStorage`, `sessionStorage`, or cookies, and the store is a no-op during SSR. On a `401` for an authenticated request, the token is cleared once and `notifySessionExpired()` fires; `AuthProvider` moves to `unauthenticated` with session-expired feedback, and `AppProviders` shows a Sonner toast and redirects to `/login` (keeping a validated `next` return path when the visitor was on a protected workspace route). A full page reload, a new tab, or a direct protected URL therefore starts a new signed-out session (a protected URL is sent to `/login?next=…`) because the backend has no refresh endpoint or HttpOnly cookie flow yet.
 - **Normalized errors:** failures reject with `ApiError` (`src/lib/api/errors.ts`) carrying `message`, `status`, `code`, `kind`, `details`, `isRetryable`, `isUnauthorized` / `isForbidden` / `isNotFound` / `isConflict` / `isValidation` / `isServer`, and `fieldErrors` for `422` responses. Statuses `401`, `403`, `404`, `409`, `422`, and `5xx`, plus timeouts, network failures, cancellations, and unexpected payloads are all mapped into this single shape.
 - **Response envelope:** success responses follow `{ success: true, message, data, meta }` and are validated by guards in `src/lib/api/guards.ts` before resolving. `apiRequest<TData, TMeta>()` unwraps the envelope; `apiClient` exposes the raw Axios instance.
 
@@ -170,21 +172,29 @@ Full details, verified backend contract, error mapping table, and backend cookie
 - **Token storage:** the access JWT stays in browser memory. On reload the session ends until the backend adds HttpOnly cookie + refresh support. `logout()` always clears local state even if the stateless logout request fails.
 - **Safe errors:** `src/lib/auth/errors.ts` maps normalized `ApiError`s to fixed, user-safe messages and sanitized field errors; `login`/`register` reject with `AuthRequestError` (`.feedback`, original error kept as `cause` only). Raw server messages and stacks are never displayed.
 - **Types and schemas:** `src/types/auth.ts`, `src/constants/roles.ts`, and `src/schemas/auth.ts` share the backend's role names (`patient`, `operator`, `admin`) and login/register validation rules so the auth forms match the API.
+- **Guards and redirects:** `src/components/auth/` exports `ProtectedRoute` (authentication gate with `AuthLoading`), `RoleGuard` (composes it with a runtime role check → `/unauthorized`), `AuthLoading`, and `LogoutButton`. `src/lib/auth/redirect.ts` validates return paths (`next`) so only safe, app-relative paths inside the signed-in role's own workspace are honored; everything else falls back to the role's dashboard home. `AppProviders` also reacts to session expiry, and the login page resumes a safe `next` path after sign-in.
+- **Logout:** `LogoutButton` is shown in every workspace header via `DashboardAccount`. It calls `useAuth().logout()` (best-effort `POST /auth/logout`, then always clears local token/state), guards against duplicate clicks, redirects to plain `/login`, and clears session feedback safely. Back navigation after logout never reveals protected content.
+- **Role-based access control details, route matrix, and verification results:** see [`docs/authentication.md`](docs/authentication.md) Section 8.
 
 ## Role architecture
 
-| Route group  | Paths                                 | Current state                                                             |
-| ------------ | ------------------------------------- | ------------------------------------------------------------------------- |
-| `(public)`   | `/`                                   | Temporary setup/status landing page (PublicNavbar + PublicFooter)         |
-| `(public)`   | `/design-system`                      | Dev-only component preview — returns 404 in production builds             |
-| `(auth)`     | `/login`, `/register`                 | Sign-in and patient registration (shared branded card layout)             |
-| `(patient)`  | `/patient`                            | `DashboardLayout role="patient"` + placeholder workspace                  |
-| `(operator)` | `/operator`                           | `DashboardLayout role="operator"` + placeholder workspace                 |
-| `(admin)`    | `/admin`                              | `DashboardLayout role="admin"` + placeholder workspace                    |
+| Route group  | Paths                                 | Current state                                                                                       |
+| ------------ | ------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `(public)`   | `/`                                   | Temporary setup/status landing page (PublicNavbar + PublicFooter)                                   |
+| `(public)`   | `/design-system`                      | Dev-only component preview — returns 404 in production builds                                       |
+| `(auth)`     | `/login`, `/register`                 | Sign-in and patient registration (shared branded card layout); signed-in visitors are redirected    |
+| —            | `/unauthorized`                       | Standalone access-denied page (`noindex`); role-aware "Back to dashboard" and "Go home"             |
+| `(patient)`  | `/patient`                            | Protected by `RoleGuard(["patient"])` → `DashboardLayout role="patient"` + placeholder workspace    |
+| `(operator)` | `/operator`                           | Protected by `RoleGuard(["operator"])` → `DashboardLayout role="operator"` + placeholder workspace  |
+| `(admin)`    | `/admin`                              | Protected by `RoleGuard(["admin"])` → `DashboardLayout role="admin"` + placeholder workspace        |
 
-Dashboard layouts render role-specific navigation from `DASHBOARD_NAVIGATION` (desktop sidebar from 1024px, mobile Sheet menu below it, sticky header with breadcrumbs). Future workspace routes (`/patient/appointments`, `/operator/availability`, `/admin/users`, …) are defined in `ROUTES` and render the styled 404 until their feature stages.
+- **Permissions:** a guest visiting any workspace URL is redirected to `/login?next=<safe path>`; an authenticated patient can only open `/patient`, an operator only `/operator`, and an admin only `/admin`. A signed-in user who opens another role's workspace is sent to `/unauthorized`. An unknown runtime role is never trusted and also goes to `/unauthorized`. Roles come only from the backend-returned user (`useAuth()`), and the backend still enforces authorization on every API request.
+- **Dashboard aliases:** the suggested `/patient/dashboard`, `/operator/dashboard`, and `/admin/dashboard` URLs return `307` redirects to `/patient`, `/operator`, and `/admin` (configured in `next.config.ts`); the canonical workspace roots remain the dashboard homes.
+- **Workspace chrome:** dashboard layouts render role-specific navigation from `DASHBOARD_NAVIGATION` (desktop sidebar from 1024px, mobile Sheet menu below it, sticky header with breadcrumbs) and show the signed-in user's name/email plus a Sign out button (`DashboardAccount` + `LogoutButton`).
+- **Session behavior:** the session is kept in memory only. Refresh, a new tab, or a direct protected URL in a fresh tab sends the visitor to `/login?next=…` without flashing protected content and without `/auth/me` or refresh loops. A `401` ends the session safely with toast + inline feedback. Explicit logout sends the user to plain `/login` and clears local state even if the stateless logout call fails.
+- **Missing pages:** future workspace routes (`/patient/appointments`, `/patient/profile`, `/operator/appointments`, `/admin/users`, `/operator/availability`, …) are defined in `ROUTES` but are **not implemented** — they render the styled 404 and are not yet children of the guarded layouts. Add them under the matching route group so they inherit the `RoleGuard`.
 
-Role-based route guards and redirects are not implemented yet. Access control for data and actions always remains enforced by the backend API.
+Full route/protection matrix and verification notes: [`docs/authentication.md`](docs/authentication.md) Section 8.
 
 ## Deployment (Vercel preparation)
 
@@ -202,7 +212,7 @@ This repository does not include any live deployment URLs or credentials.
 
 Included:
 
-- Route groups, role layouts using `DashboardLayout`, root layout, global loading/error/404 states
+- Route groups, root layout, global loading/error/404 states, `/unauthorized`, and role layouts guarded by `RoleGuard` around `DashboardLayout`
 - Healthcare design system: palette and status tokens, typography scale, radius/shadow/elevation, focus/hover/disabled/loading conventions
 - shadcn/ui (Base UI) primitives: Button, Input, Label, Textarea, Select, Checkbox, Radio Group, Card, Badge, Avatar, Dialog, Alert Dialog, Dropdown Menu, Sheet, Tabs, Table, Pagination, Skeleton, Separator, Tooltip, Alert
 - Shared components: Logo, ResponsiveContainer, PageHeader, SectionHeading, FormField, StatusBadge, SearchInput, PaginationControls, ConfirmDialog (no `window.confirm`), EmptyState, ErrorState, LoadingSpinner, LoadingSkeleton
@@ -215,11 +225,12 @@ Included:
 - Providers: `AuthProvider`, TooltipProvider, Sonner toasts, Framer Motion reduced-motion config
 - Zod schemas for login/register, React Hook Form + resolvers installed
 - Login page (`/login`) and patient registration page (`/register`) wired to the live auth API, including field-level validation, password visibility toggles, API/network error handling, and the post-registration redirect to sign-in
+- Protected routes and role-based access control: `ProtectedRoute`, `RoleGuard`, `AuthLoading`, and `LogoutButton` in `src/components/auth/`, safe return-path validation in `src/lib/auth/redirect.ts`, guarded patient/operator/admin layouts, role-aware `/unauthorized` page, `/…/dashboard` 307 aliases, session-expired redirect with `next`, and header account summary + sign-out
 - Landing page with setup status, foundation overview, workspace links, and an on-demand backend health check
 
 Not included yet (planned for later stages):
 
-- Password recovery, email verification, and role-based route guards / redirects
-- Refresh-token flow, HttpOnly cookie sessions, and persistent login across reloads (backend does not support these yet — see [`docs/authentication.md`](docs/authentication.md))
-- Patient, operator, and admin feature modules (appointments, profiles, verification, payments, etc.)
+- Password recovery and email verification (backend endpoints do not exist yet)
+- Refresh-token flow, HttpOnly cookie sessions, and persistent login across reloads or new tabs (backend does not support these yet — see [`docs/authentication.md`](docs/authentication.md))
+- Patient, operator, and admin feature modules and their child routes (appointments, profiles, verification, payments, etc., such as `/patient/appointments`, `/operator/availability`, `/admin/users`); these paths currently return 404
 - `server/` changes (the backend was not modified in this stage)

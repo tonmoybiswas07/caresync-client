@@ -1,6 +1,6 @@
 # CareSync Client Authentication
 
-This document describes the **frontend authentication foundation** in `client/` (Stage 04, Part 03A), the **login page** built on top of it (Part 03B), and the **patient registration page** (Part 03C). It covers the verified backend contract, type definitions, token strategy, API service, provider/hook, error handling, login and registration UI/integration, role-based redirects, and the backend capabilities still required for persistent cookie-based sessions.
+This document describes the **frontend authentication foundation** in `client/` (Stage 04, Part 03A), the **login page** built on top of it (Part 03B), the **patient registration page** (Part 03C), and **protected routes with role-based access control** (Part 03D). It covers the verified backend contract, type definitions, token strategy, API service, provider/hook, error handling, login and registration UI/integration, guards, redirects, logout, session-persistence behavior, testing results, and the backend capabilities still required for persistent cookie-based sessions.
 
 The `/login` and `/register` pages are implemented. `/register` creates **patient** accounts only through `POST /api/v1/auth/register`. The backend returns the created user without a token and has no email-verification step, so registration does not sign the patient in: it redirects to `/login?registered=1`, where the login page confirms the account is ready.
 
@@ -91,8 +91,18 @@ The client therefore **does not implement a refresh function** and does not send
 | `src/services/auth.service.ts`          | `login`, `register`, `getCurrentUser`, `logout` using the shared `apiRequest`.                          |
 | `src/lib/auth/session.ts`               | In-memory access-token store, `skipAuth`-aware hooks, session-expired events, SSR guard.               |
 | `src/lib/auth/errors.ts`                | `AuthRequestError`, `toAuthErrorFeedback`, `createSessionExpiredFeedback`, `SESSION_EXPIRED_MESSAGE`.  |
-| `src/providers/auth-provider.tsx`       | `AuthProvider` and `useAuth()` hook.                                                                    |
-| `src/providers/app-providers.tsx`       | Wraps the app in `AuthProvider`; shows a session-expired toast and sends the visitor to `/login`.       |
+| `src/lib/auth/redirect.ts`              | Safe return-path validation, workspace ownership lookup, post-login destination, login URL builder, one-shot sign-out marker (`resolveGuardLoginHref`). |
+| `src/providers/auth-provider.tsx`       | `AuthProvider` and `useAuth()` hook. Logout keeps session-expired feedback when the logout request itself returns `401`. |
+| `src/providers/app-providers.tsx`       | Wraps the app in `AuthProvider`; shows a session-expired toast and sends the visitor to `/login` (with a safe `next` return path when on a workspace route). |
+| `src/components/auth/protected-route.tsx` | Authentication gate: `AuthLoading` while restoring, redirect to `/login` when unauthenticated, renders children only when authenticated. |
+| `src/components/auth/role-guard.tsx`    | Composes `ProtectedRoute` with a runtime role check; authenticated users without an allowed role are sent to `/unauthorized`. |
+| `src/components/auth/auth-loading.tsx`  | Full-page accessible "Verifying your session…" / "Redirecting…" loading state that replaces protected content. |
+| `src/components/auth/logout-button.tsx` | Reusable sign-out control: `useAuth().logout()`, one-shot plain-`/login` redirect marker, pending state, duplicate-click guard, toast feedback. |
+| `src/components/auth/index.ts`          | Barrel exports for the auth components.                                                                 |
+| `src/app/unauthorized/page.tsx` + `_components/unauthorized-panel.tsx` | Standalone `/unauthorized` access-denied page (noindex) with CareSync branding, role-aware explanation, "Back to dashboard", and "Go home". |
+| `src/components/dashboard/dashboard-account.tsx` | Client account summary in the dashboard header; reads the real `useAuth()` user and renders `LogoutButton`. |
+| `src/app/(patient)/layout.tsx`, `(operator)/layout.tsx`, `(admin)/layout.tsx` | Wrap `DashboardLayout` in `RoleGuard` with the single allowed role (`patient`, `operator`, `admin`). |
+| `next.config.ts`                        | 307 redirects from suggested `/patient/dashboard`, `/operator/dashboard`, `/admin/dashboard` to the canonical workspace roots. |
 | `src/lib/api/client.ts`                 | Shared Axios instance; attaches bearer token; clears it once on `401`.                                  |
 | `src/schemas/auth.ts`                   | Zod form schemas mirroring backend validation (used by the login and registration forms).              |
 | `src/app/(auth)/layout.tsx`             | Branded auth layout: logo header, centered content, trust footer.                                       |
@@ -119,11 +129,13 @@ The client therefore **does not implement a refresh function** and does not send
 
 **Login and registration requests never send an existing token** (`skipAuth: true`), so a stale token cannot turn a wrong-password `401` into a "session expired" event.
 
-**Logout:** calls `POST /auth/logout` only when a token exists, ignores server/network failures, and always clears the local token and state in `finally`.
+**Logout:** calls `POST /auth/logout` only when a token exists, ignores server/network failures, and always clears the local token and state in `finally`. If that request returns `401` (the token was already invalid or expired), the session-expired error feedback produced by the API client is kept for the login page instead of being replaced with a blank state.
+
+**Session persistence:** because the token lives only in module memory, the session ends on every full page reload, direct visit in a new tab, or new tab in the same browser profile. Each of those starts unauthenticated, makes no `GET /auth/me` call (there is no token), and a protected URL redirects to `/login?next=…`.
 
 ### Why not cookies yet?
 
-HttpOnly, `Secure`, `SameSite` cookies are preferable for session persistence, but the backend does not issue or accept them today. Inventing cookie behavior on the client would be dead code and would misrepresent session lifetime. Section 10 lists the backend changes needed before the client can adopt them.
+HttpOnly, `Secure`, `SameSite` cookies are preferable for session persistence, but the backend does not issue or accept them today. Inventing cookie behavior on the client would be dead code and would misrepresent session lifetime. Section 11 lists the backend changes needed before the client can adopt them.
 
 ---
 
@@ -161,7 +173,7 @@ Behavior:
 | Mount                  | `GET /auth/me` only if a token is in memory | `authenticated` with user                                   | Clears token, `unauthenticated`, session error feedback                                      |
 | `login(input)`         | `POST /auth/login`                        | Stores token, `authenticated` with user                        | Clears token and any old session, `unauthenticated`, stores safe feedback, throws `AuthRequestError` |
 | `register(input)`      | `POST /auth/register`                     | Returns created `user`; **does not** sign in or change session | Leaves current session/status intact, stores safe feedback, throws `AuthRequestError`        |
-| `logout()`             | `POST /auth/logout` if token exists       | Returns `void`                                                 | Errors swallowed; local session always cleared                                               |
+| `logout()`             | `POST /auth/logout` if token exists       | Returns `void`                                                 | Errors swallowed; local session always cleared; session-expired feedback preserved if the call returned `401` |
 | `refreshUser()`        | `GET /auth/me` only if a token exists     | Updates user, `authenticated`                                  | Clears token, `unauthenticated`, returns `null`                                              |
 | Session-expired event  | none                                      | —                                                              | `unauthenticated` with `SESSION_EXPIRED_MESSAGE`                                             |
 
@@ -183,7 +195,7 @@ Because registration does not start a session, `/register` redirects to `/login?
 | ------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `401` on login                              | "Invalid email or password."                                                       |
 | `401` on `/auth/me` or session restore      | "Your session has expired. Please sign in again." + session cleared                |
-| `401` on logout                             | Ignored; session cleared locally                                                   |
+| `401` on logout                             | Session cleared locally; if the token was already invalid, the session-expired toast/inline feedback is kept |
 | `403` on login                              | "This account is inactive or suspended. Please contact support for help."         |
 | `403` on session validation                 | "Your account no longer has access to this session. Please sign in again."        |
 | `403` elsewhere                             | "You do not have permission to complete this action."                              |
@@ -196,7 +208,7 @@ Because registration does not start a session, `/register` redirects to `/login?
 
 `login` and `register` reject with `AuthRequestError`, whose `.feedback` is the safe `AuthErrorState` and whose standard `cause` holds the original error for diagnostics only. UI code should render `error.message` and `error.fieldErrors` from the hook or the thrown error's `feedback`, never `cause`.
 
-When an authenticated request (outside `skipAuth`) returns `401`, the shared API client clears the token and emits a session-expired event. `AuthProvider` switches to `unauthenticated` with `SESSION_EXPIRED_MESSAGE`, and `AppProviders` shows a Sonner toast and redirects to `/login` (unless already there). The login form then shows the stored session-expired message inline.
+When an authenticated request (outside `skipAuth`) returns `401`, the shared API client clears the token and emits a session-expired event. `AuthProvider` switches to `unauthenticated` with `SESSION_EXPIRED_MESSAGE`, and `AppProviders` shows a Sonner toast and redirects to `/login` (unless already there), keeping a validated `next` return path when the visitor was on a `/patient`, `/operator`, or `/admin` route. The login form then shows the stored session-expired message inline.
 
 The login page does not trigger this session-expired toast for expected wrong-password `401`s: `login` uses `skipAuth: true`, so the API client never emits the event for a failed sign-in.
 
@@ -210,7 +222,7 @@ Route: `/login` (route group `(auth)`, wrapped by `src/app/(auth)/layout.tsx`).
 
 - **Layout:** branded auth header with a link back to the public site, a centered two-column card (teal-to-blue CareSync brand panel with service highlights on `lg+`, form column on all sizes), and a short trust footer. Fully responsive; single column on mobile/tablet.
 - **Form column:** eyebrow, `h1` "Welcome back", short description, email input, password input with accessible show/hide toggle (`aria-pressed`, `aria-label` "Show password" / "Hide password", `aria-controls`), full-width submit button, and the "Register as a patient" link (`ROUTES.auth.register`).
-- **Intentionally omitted:** "Remember me" (no refresh/persistent session exists in the backend) and "Forgot password?" (no password-reset endpoint exists). Both are documented backend gaps in §1.1 and §10.
+- **Intentionally omitted:** "Remember me" (no refresh/persistent session exists in the backend) and "Forgot password?" (no password-reset endpoint exists). Both are documented backend gaps in §1.1 and §11.
 - **Components reused:** `FormInput`, `FormPasswordInput`, `SubmitButton`, `Alert`, `LoadingSpinner`, `ResponsiveContainer`, `Logo`, design tokens from `globals.css`.
 
 ### 6.2 Validation
@@ -252,17 +264,18 @@ While an in-memory token is being validated on mount, the form column shows a "C
 
 ### 6.4 Role-based redirect
 
-After login, the destination comes from `ROLE_META[user.role].homePath` (`src/constants/roles.ts`), where `user` is the object returned by `POST /auth/login`:
+After login, the destination is resolved by `getPostLoginDestination(user.role, returnTo)` (`src/lib/auth/redirect.ts`), where `user` is the object returned by `POST /auth/login` and `returnTo` is the validated `next` query value from the login URL:
 
-| Backend role | Redirect destination | Route constant |
-| ------------ | -------------------- | -------------- |
+| Backend role | Default destination | Route constant |
+| ------------ | ------------------- | -------------- |
 | `patient` | `/patient` | `ROUTES.patient.home` |
 | `operator` | `/operator` | `ROUTES.operator.home` |
 | `admin` | `/admin` | `ROUTES.admin.home` |
 
-**Routing decision:** the suggested `/patient/dashboard`, `/operator/dashboard`, and `/admin/dashboard` routes do not exist in this application. The agreed routing structure (`src/constants/routes.ts`) uses the workspace roots `/patient`, `/operator`, and `/admin` as each role's dashboard home, and those pages already render inside their respective `DashboardLayout`. Redirecting to the workspace roots keeps the login page aligned with existing routes and navigation (`DASHBOARD_NAVIGATION`). If `/…/dashboard` paths are introduced later, only `ROLE_META[role].homePath` needs updating.
+- A safe `next` path is honored **only** when it belongs to the same role's workspace (for example `/patient/appointments?tab=upcoming` for a patient). A path belonging to another role (such as `/admin` for a patient), an auth page, `/unauthorized`, or any external/unsafe value falls back to the role's dashboard home. An unknown runtime role goes to `/unauthorized`.
+- **Routing decision:** the workspace roots `/patient`, `/operator`, and `/admin` remain the canonical dashboard homes (`ROLE_META[*].homePath`, `ROUTES.*.home`, `DASHBOARD_NAVIGATION`). The suggested `/patient/dashboard`, `/operator/dashboard`, and `/admin/dashboard` URLs are supported as **307 redirect aliases** configured in `next.config.ts`, which redirect to the canonical roots before the route guard runs. Page-level redirect files were tried first and abandoned because a prerendered redirect page returned HTTP 200 with an embedded client redirect rather than an HTTP 307.
 
-The redirect uses `router.replace`, so the login page is not left in browser history. Role-based route guards for the workspaces are a later stage; the API already enforces authorization on every protected endpoint.
+The redirect uses `router.replace`, so the login page is not left in browser history. Role-based route guards are implemented for all three workspaces (Section 8); the API still enforces authorization on every protected endpoint.
 
 ---
 
@@ -344,7 +357,166 @@ Verified against the running API and production build in headless Chrome: empty 
 
 ---
 
-## 8. Environment variables
+## 8. Protected routes and role-based access control (Part 03D)
+
+> **Security boundary:** these guards are a navigation and UX layer. The CareSync API remains the authorization boundary — `authenticate` verifies the bearer JWT and account status on every protected request, and `authorize(...roles)` rejects disallowed roles. Hiding or redirecting a client route never grants access to data.
+
+### 8.1 Route map
+
+| URL | Protection | Allowed role(s) | Guest behavior | Wrong-role behavior |
+| --- | --- | --- | --- | --- |
+| `/patient` | `RoleGuard allowedRoles={["patient"]}` in `(patient)/layout.tsx` | `patient` | `/login?next=%2Fpatient` | `/unauthorized` |
+| `/operator` | `RoleGuard allowedRoles={["operator"]}` in `(operator)/layout.tsx` | `operator` | `/login?next=%2Foperator` | `/unauthorized` |
+| `/admin` | `RoleGuard allowedRoles={["admin"]}` in `(admin)/layout.tsx` | `admin` | `/login?next=%2Fadmin` | `/unauthorized` |
+| `/patient/dashboard`, `/operator/dashboard`, `/admin/dashboard` | `next.config.ts` redirect aliases | — | 307 to `/patient`, `/operator`, `/admin`, then the guard applies | Same as the canonical root |
+| `/unauthorized` | None (standalone) | Public | Access-denied page | Access-denied page |
+| `/login`, `/register` | None (auth pages) | Public | Auth forms | Signed-in visitors are redirected to their own workspace (or a safe `next`) |
+| `/`, `/design-system` (dev), 404 | None (public) | Public | Public pages | Public pages |
+
+Only the workspace roots exist today. The suggested child routes — `/patient/appointments`, `/patient/profile`, `/operator/appointments`, `/admin/users`, and every other path listed only in `ROUTES` — are **not implemented**. They return the styled 404 and are not protected by a layout guard yet. Creating them in a feature stage will automatically place them under the matching guarded layout (for example, a page at `src/app/(patient)/patient/appointments/page.tsx` inherits `(patient)/layout.tsx`). Because `/patient/appointments` currently resolves to a 404 outside the guarded layout, a `next=/patient/appointments` return path is accepted by `getSafeReturnPath` (the path is inside the patient workspace), and after patient login it lands on that 404 until the page exists.
+
+### 8.2 Guard architecture
+
+```text
+(patient|operator|admin)/layout.tsx
+└── RoleGuard allowedRoles={["<role>"]}
+    └── ProtectedRoute                      ← authentication gate
+        ├── AuthLoading                     ← status === "loading" or unauthenticated
+        └── RoleCheck                       ← role gate (rendered only when authenticated)
+            ├── AuthLoading                 ← role missing/not allowed, while redirecting
+            └── DashboardLayout + page      ← rendered only when role is allowed
+```
+
+- **`ProtectedRoute`** (`src/components/auth/protected-route.tsx`) reads `status` and `isAuthenticated` from `useAuth()`.
+  - `status === "loading"` (an in-memory token is being validated, e.g. after a Fast Refresh remount) renders `AuthLoading` ("Verifying your session…"). No protected children render.
+  - Unauthenticated visitors render `AuthLoading` ("Redirecting to sign in…") and `router.replace(resolveGuardLoginHref(pathname + search))` in an effect. Protected children are never mounted first, so there is no content flash.
+  - Authenticated visitors render `children`.
+- **`RoleGuard`** (`src/components/auth/role-guard.tsx`) wraps `ProtectedRoute` and adds `RoleCheck` inside it. `RoleCheck` computes `hasAccess = isAuthenticated && isUserRole(role) && allowedRoles.includes(role)`. The role comes only from the backend-returned `user` in `AuthProvider` (never from a query parameter, form field, or client storage). If access is missing, it renders `AuthLoading` ("Checking your access…") and `router.replace("/unauthorized")`.
+- **No latched redirect flags:** both effects re-evaluate on every activation. Next.js 16 may preserve a previously visited route tree and reveal it again on a later client-side navigation; a one-shot "redirect already sent" ref would leave the revealed tree stuck on its loading state. The guards therefore redirect every time they are active with a failing condition.
+- **`DashboardLayout`** now composes `DashboardAccount` in `DashboardHeader`; this client component reads the real `useAuth()` user (name, email, avatar initials/fallback) and renders `LogoutButton`. No placeholder account is shown without a session.
+
+### 8.3 Role permissions and redirect matrix
+
+| Signed-in role | Patient workspace | Operator workspace | Admin workspace | Default destination | `/unauthorized` "Back to dashboard" |
+| --- | --- | --- | --- | --- | --- |
+| Guest (no session) | `/login?next=%2Fpatient` | `/login?next=%2Foperator` | `/login?next=%2Fadmin` | `/login` after sign-in | `/login` |
+| `patient` | Allowed (`/patient`) | `/unauthorized` | `/unauthorized` | `/patient` | `/patient` |
+| `operator` | `/unauthorized` | Allowed (`/operator`) | `/unauthorized` | `/operator` | `/operator` |
+| `admin` | `/unauthorized` | `/unauthorized` | Allowed (`/admin`) | `/admin` | `/admin` |
+| Unknown runtime role | `/unauthorized` | `/unauthorized` | `/unauthorized` | `/unauthorized` | `/login` |
+
+The backend applies the same model to its endpoints: a valid token for the wrong role is rejected with `403`, and missing/invalid/expired tokens with `401`.
+
+### 8.4 Redirects and return-path validation
+
+`src/lib/auth/redirect.ts` centralizes every redirect decision:
+
+| Function | Purpose |
+| --- | --- |
+| `getWorkspaceRoleForPath(pathname)` | Returns `patient`, `operator`, or `admin` when the path equals or is nested under that workspace root; otherwise `null`. |
+| `getSafeReturnPath(raw)` | Validates an untrusted `next` value and returns an app-relative workspace URL (pathname + search + hash), or `null`. |
+| `getPostLoginDestination(role, requestedPath)` | Post-login destination: a safe path owned by the signed-in user's workspace, otherwise `ROLE_META[role].homePath`; unknown role → `/unauthorized`. |
+| `buildLoginHref(returnTo)` | `/login?next=<encoded>` when `returnTo` is safe, otherwise plain `/login`. |
+| `markSignOutRedirect()` / `resolveGuardLoginHref(returnTo)` | One-shot marker set by `LogoutButton` so the guard redirect caused by an explicit sign-out lands on plain `/login`, without a `next` pointing back at the workspace the user just left. The marker expires after 5 seconds if no guard consumes it. Later visits to protected pages keep the normal `/login?next=…` behavior. |
+
+`getSafeReturnPath` accepts a value only when it:
+
+1. is a string of 1–2048 characters after trimming;
+2. starts with a single `/` (so `https://evil.example/...`, `//evil.example/...`, and scheme-only values are rejected);
+3. contains no backslash (`\`) or ASCII control characters (`\u0000`–`\u001f`, `\u007f`);
+4. parses with a placeholder origin and resolves to that same origin (rejecting protocol-relative or malformed URLs);
+5. has a pathname inside `/patient`, `/operator`, or `/admin` — which excludes `/login`, `/register`, `/unauthorized`, `/api/...`, the public pages, and cross-role paths.
+
+`buildLoginHref` applies the same validation, so a protected page can never produce an open redirect or a loop back to an auth page. `getPostLoginDestination` additionally requires the path's workspace role to equal the authenticated user's role, so a patient who follows a link with `next=/admin` still lands on `/patient`.
+
+Redirect behavior summary:
+
+| Trigger | Destination |
+| --- | --- |
+| Guest opens a protected workspace URL | `router.replace("/login?next=<encoded safe path+query>")`; direct `/patient?tab=care` becomes `/login?next=%2Fpatient%3Ftab%3Dcare` |
+| Guest opens `/…/dashboard` alias | 307 to canonical root, then the row above |
+| Login succeeds | Safe same-role `next`, else the role's dashboard home |
+| Signed-in user opens `/login` with safe same-role `next` | That same-role path (e.g. `/patient?tab=care`) |
+| Signed-in user opens `/login` with unsafe or cross-role `next` | Role dashboard home (never an external URL, auth page, `/unauthorized`, or another role's workspace) |
+| Signed-in user opens another role's workspace | `router.replace("/unauthorized")` |
+| Authenticated request returns `401` | Token cleared; toast + redirect to `/login?next=…` (only when the current path is a workspace path; otherwise plain `/login`) |
+| Explicit sign-out | Toast + `router.replace("/login")` with no `next` |
+| Authenticated visitor opens `/register` | Existing register page panel with link to own workspace and sign-out control |
+| Already on `/login` when a session expires | Stays on `/login` (no redirect loop); inline session-expired alert |
+
+Session-expired handling is implemented in `AppProviders` (toast + return-aware redirect) and `AuthProvider` (`unauthenticated` state with `SESSION_EXPIRED_MESSAGE`). `POST /auth/login` and `POST /auth/register` use `skipAuth: true`, so a wrong-password `401` never triggers the session-expired flow.
+
+### 8.5 `/unauthorized` page
+
+`src/app/unauthorized/page.tsx` is a standalone route outside all role layouts, so redirecting to it can never loop through a guard. Metadata is `Access denied` with `robots: { index: false, follow: false }`. It renders:
+
+- CareSync header with `Logo` (links home) and a "Restricted area" badge, plus a short trust footer.
+- A card with a warning icon, "Error 403 · Restricted area" eyebrow, `h1` "Access denied", and an explanation that adapts to the current auth state:
+  - signed-in patient / operator / admin: states the role and explains the page belongs to a workspace that role cannot access;
+  - guest: explains there is no permission and invites signing in with an account that has access;
+  - while a session is resolving: a neutral checking-account message.
+- "Signed in as {role}" line when authenticated.
+- **Back to dashboard**: `ROLE_META[role].homePath` for the authenticated role, or `/login` for guests.
+- **Go home**: `/` (public landing page).
+- Responsive layout verified with no horizontal overflow at 390px and 1280px.
+
+### 8.6 Logout flow
+
+`LogoutButton` (`src/components/auth/logout-button.tsx`) is reusable and currently rendered by `DashboardAccount` in every workspace header. It works as follows:
+
+1. Ignore clicks while a sign-out is already pending (ref guard + `disabled`/`aria-busy` + "Signing out…" spinner label).
+2. `markSignOutRedirect()` arms the one-shot plain-login marker.
+3. `await useAuth().logout()`:
+   - sends `POST /api/v1/auth/logout` with the bearer token when a token exists; the stateless backend replies `200 { revoked: false }`;
+   - swallows network/server errors so logout always succeeds locally;
+   - in `finally`, clears the in-memory token and sets the provider state to unauthenticated. If the logout request returned `401` (the token was already invalid/expired), the API client's `SESSION_EXPIRED` feedback is preserved instead of being overwritten.
+4. `router.replace("/login")` plus a "Signed out" toast. The active guard redirects to plain `/login` as well (the marker makes both destinations agree), so no `next` parameter is left behind.
+5. Because both the logout navigation and the guard redirect use `replace`, the protected page is removed from the current history entry. Pressing browser Back returns to earlier entries (for example `/unauthorized` or a guarded workspace URL); any guarded URL re-runs the guard with no token and redirects to `/login?next=…`, so protected content is never shown. Cross-document back navigation reloads the app with no in-memory token for the same result.
+6. If the request fails offline, the local session is still cleared and the login page is reached; the catch branch shows an honest "Signed out on this device" message without leaking error details.
+
+### 8.7 Session persistence and edge cases
+
+| Situation | Behavior |
+| --- | --- |
+| Refresh while signed in | Access token is only in module memory, so reload starts unauthenticated. A protected URL shows the guard's loading state (never protected content), then redirects to `/login?next=<path>`; no `GET /auth/me` is sent because there is no token, and no refresh loop exists. |
+| Direct visit to a protected URL | Same as guest: guard loading state, then `/login?next=…`; no `/auth/me` request. |
+| New browser tab | New tabs have separate JS memory; even in the same browser profile there is no token in storage/cookies, so the protected URL redirects to `/login?next=…` while the original tab keeps its session. |
+| Backend rejects session (suspended account, expired/tampered token, role changed) | Any authenticated request returning `401` clears the token once, emits a session-expired event, shows the toast, sets `SESSION_EXPIRED_MESSAGE`, and redirects to `/login` (for example, clicking Sign out with a suspended account sends `POST /auth/logout`, gets `401`, clears local state, lands on `/login`, and shows the inline + toast session-expired feedback). Revisiting a protected URL afterwards is blocked with `/login?next=…`. |
+| Logout then Back | Current entry replaced with `/login`; Back never reveals protected content (Section 8.6). |
+| Repeated navigation between workspaces | Guards re-evaluate each activation; no one-shot latch, no stuck loading screen, no redirect loop. |
+| Fast Refresh / provider remount with a token still in memory | `AuthProvider` validates the token once with `GET /auth/me`; guards show `AuthLoading` until that finishes. |
+| `next` in `/login` is hostile or cross-role | Rejected by `getSafeReturnPath` / `getPostLoginDestination`; falls back to the role dashboard home. |
+
+### 8.8 Verification (Part 03D)
+
+Environment: production build (`npm run build` + `npm run start`), Express API on `:5001` using the isolated `caresync_part03b_verify` database, and a seeded active `patient`, `operator`, and `admin` account (removed after testing). Headless Chrome was driven over the DevTools Protocol against the real backend; no route mocks were used.
+
+Checks passed (`75/75` automated assertions plus a separate new-tab check):
+
+- Guest `/patient`, `/operator`, `/admin` each redirect to `/login?next=<encoded path>`; the login form is shown and the protected content is never present in the DOM or observed by a MutationObserver; no `GET /auth/me` is sent.
+- `/patient/dashboard`, `/operator/dashboard`, `/admin/dashboard` return HTTP `307` to `/patient`, `/operator`, `/admin` (`curl`) and client-side navigation resolves to the canonical workspace root.
+- Patient login with `next=/patient?tab=care` lands on `/patient?tab=care`; dashboard header shows the backend user name and Sign out; no `accessToken`/`passwordHash` appears in the DOM payload, and `localStorage`, `sessionStorage`, and `document.cookie` stay empty.
+- Signed-in unsafe `next` values — `https://evil.example/phish`, `//evil.example/phish`, `/admin`, `/login`, `/unauthorized`, `/%5C%5Cevil.example` — all settle on `/patient` with no query; a safe same-role `next` is still honored.
+- Patient → `/admin` and `/operator` → `/unauthorized` with the Patient-role explanation, "Back to dashboard" → `/patient`, "Go home" → `/`; protected content never renders.
+- Operator login lands on `/operator`; `/operator/dashboard` → `/operator`; operator → `/admin` and `/patient` → `/unauthorized` with the Operator explanation and "Back to dashboard" → `/operator`.
+- Admin login lands on `/admin`; `/admin/dashboard` → `/admin`; admin → `/patient` and `/operator` → `/unauthorized` with the Administrator explanation and "Back to dashboard" → `/admin`.
+- Invalid session: suspending the patient account and clicking Sign out produces a real `401` from `POST /auth/logout`, clears protected content, lands on plain `/login`, and shows both the inline "Your session has expired" alert and the toast. Revisiting `/patient` is blocked with `/login?next=%2Fpatient`.
+- Logout: exactly one `POST /auth/logout` returning `200`; plain `/login` URL with no `next`; no token left in storage/cookies; the protected content is gone; a later visit to `/admin` redirects to `/login?next=%2Fadmin`; multiple browser Back steps never expose protected content.
+- Refresh: reloading `/operator` ends the in-memory session and redirects to `/login?next=%2Foperator`; no protected flash, no `GET /auth/me`, no redirect loop; reloading `/login` stays on `/login` with no API calls.
+- New tab: while a patient tab is signed in, visiting `/patient` in a second tab redirects to `/login?next=%2Fpatient`, shows the login form, and sees no protected content; storage and cookies remain empty and the first tab stays signed in.
+- `/unauthorized`: Access denied heading, guest explanation, CareSync branding, guest "Back to dashboard" → `/login`, "Go home" → `/`, and no horizontal overflow at 390px or 1280px.
+
+Static checks run on the final code: `npx tsc --noEmit`, `npm run lint` (ESLint), and `npm run build` (Next.js 16 production build). All pass. Route output: `/`, `/_not-found`, `/admin`, `/design-system`, `/icon.svg`, `/login`, `/operator`, `/patient`, `/register`, `/unauthorized`.
+
+**Known limitations / not implemented in Part 03D**
+
+- Only the three workspace roots are implemented; sidebar destinations for future child routes (appointments, profile, users, etc.) return `404` until their feature stages add pages.
+- No refresh-token flow, cookie session, or server-side token revocation exists in the backend; logout is a local wipe plus a stateless acknowledgement, and the JWT remains valid until `exp` if it was leaked elsewhere.
+- Login rate limiting is in-memory on the backend (10 requests per 15 minutes per IP in the current implementation); tests should account for it.
+
+---
+
+## 9. Environment variables
 
 Only one client variable is needed, and it already exists in `client/.env.example`:
 
@@ -359,7 +531,7 @@ Rules:
 
 ---
 
-## 9. Security considerations
+## 10. Security considerations
 
 - **No persistent token storage.** The access token lives in memory only; XSS cannot read it from web storage, and a reload drops the session.
 - **No secrets in the client.** Only the public API base URL is exposed. Passwords are sent over the login/register request body and never stored or logged.
@@ -375,7 +547,7 @@ Rules:
 
 ---
 
-## 10. Backend changes required for HttpOnly cookie sessions
+## 11. Backend changes required for HttpOnly cookie sessions
 
 To move from in-memory-only JWTs to secure persistent sessions, the backend should add:
 
@@ -391,6 +563,6 @@ No backend files were changed in this task.
 
 ---
 
-## 11. Next step
+## 12. Next step
 
-Role-based route guards / redirects for the `/patient`, `/operator`, and `/admin` workspaces, followed by the dashboard feature stages. Password reset and email verification remain deferred until the backend exposes endpoints for them. The current login and registration flows require no backend changes.
+Dashboard feature stages, starting with the pages referenced by the existing role navigation (for example `/patient/appointments`, `/patient/profile`, `/operator/appointments`, `/admin/users`). New pages placed under the `(patient)`, `(operator)`, or `(admin)` route groups automatically inherit the matching `RoleGuard` layout; any new API endpoint they call must also enforce `authenticate` and `authorize(...roles)` on the server. Password reset and email verification remain deferred until the backend exposes endpoints for them. The current login, registration, guard, and logout flows require no backend changes.

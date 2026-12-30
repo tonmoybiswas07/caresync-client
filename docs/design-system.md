@@ -129,11 +129,13 @@ src/
 │   │   ├── page.tsx                    # Temporary setup/status landing page
 │   │   └── design-system/              # Dev-only component preview (404 in production)
 │   ├── (auth)/                         # Sign-in and patient registration (shared layout, brand panel, forms)
-│   └── (patient|operator|admin)/       # DashboardLayout + placeholder workspace pages
+│   ├── (patient|operator|admin)/       # RoleGuard + DashboardLayout + placeholder workspace pages
+│   └── unauthorized/                   # Standalone access-denied page (/unauthorized) + panel
 ├── components/
 │   ├── ui/                             # shadcn/ui primitives (Base UI based)
 │   ├── layout/                         # PublicNavbar, PublicFooter
-│   ├── dashboard/                      # DashboardSidebar, DashboardHeader, DashboardLayout, …
+│   ├── auth/                           # ProtectedRoute, RoleGuard, AuthLoading, LogoutButton
+│   ├── dashboard/                      # DashboardSidebar, DashboardHeader, DashboardAccount, DashboardLayout, …
 │   ├── shared/                         # Logo, PageHeader, SectionHeading, StatusBadge, …
 │   ├── feedback/                       # LoadingSpinner, LoadingSkeleton, EmptyState, ErrorState
 │   ├── healthcare/                     # DoctorCard, AppointmentCard, DashboardStatCard, …
@@ -406,27 +408,35 @@ export function ResultsToolbar({ totalItems, onSearch }: { totalItems: number; o
 ```tsx
 // src/app/(patient)/layout.tsx
 import type { ReactNode } from "react";
+import { RoleGuard } from "@/components/auth";
 import { DashboardLayout } from "@/components/dashboard";
 
+const PATIENT_ROLES = ["patient"] as const;
+
 export default function PatientAreaLayout({ children }: { children: ReactNode }) {
-  return <DashboardLayout role="patient">{children}</DashboardLayout>;
+  return (
+    <RoleGuard allowedRoles={PATIENT_ROLES}>
+      <DashboardLayout role="patient">{children}</DashboardLayout>
+    </RoleGuard>
+  );
 }
 ```
 
-Pages can pass `breadcrumbs`, `actions`, and a real `user` once authentication is wired:
+`RoleGuard` composes `ProtectedRoute` (authentication gate) with a runtime role check: guests are redirected to `/login?next=…`, authenticated users with a different role go to `/unauthorized`, and protected chrome never renders before the check passes. The operator and admin layouts follow the same pattern with `["operator"]` and `["admin"]`. See [`authentication.md`](authentication.md) Section 8 for the full guard/redirect architecture.
+
+The header account summary and sign-out control are built into the dashboard chrome via `DashboardAccount`, which reads the real `useAuth()` user and renders `LogoutButton`. Pages can still pass `breadcrumbs`, `actions`, and an optional fallback `user` summary:
 
 ```tsx
 <DashboardLayout
   role="patient"
   breadcrumbs={[{ label: "Patient dashboard", href: ROUTES.patient.home }, { label: "Appointments" }]}
   actions={<Button size="sm">Book appointment</Button>}
-  user={{ name: session.user.name, email: session.user.email, image: session.user.profileImage }}
 >
   {children}
 </DashboardLayout>
 ```
 
-`DashboardLayout` intentionally has no sign-out callback or session logic; those belong to the authentication stage. When `user` is omitted, no placeholder account is rendered.
+`DashboardLayout` itself stays presentational; session handling lives in `AuthProvider`, the guards, and `LogoutButton`. When no real user exists and `user` is omitted, no placeholder account is rendered. Guard components are exported from `src/components/auth` (`AuthLoading`, `ProtectedRoute`, `RoleGuard`, `LogoutButton`).
 
 ---
 
@@ -440,11 +450,12 @@ All paths live in `src/constants/routes.ts` (`ROUTES`):
 | --- | --- |
 | Public | `/`, `/doctors`, `/departments`, `/design-system` (dev only) |
 | Auth | `/login`, `/register` |
+| Access denied | `/unauthorized` (standalone, public, `noindex`) |
 | Patient | `/patient`, `/patient/appointments`, `/patient/prescriptions`, `/patient/notifications`, `/patient/profile` |
 | Operator | `/operator`, `/operator/profile`, `/operator/availability`, `/operator/appointments`, `/operator/prescriptions`, `/operator/notifications` |
 | Admin | `/admin`, `/admin/users`, `/admin/operators`, `/admin/doctors`, `/admin/departments`, `/admin/clinics`, `/admin/appointments`, `/admin/payments`, `/admin/notifications` |
 
-Only `/`, `/design-system` (development), and the three workspace roots (`/patient`, `/operator`, `/admin`) have pages today; other paths are defined future destinations and currently render the styled 404.
+Implemented pages today: `/`, `/design-system` (development only), `/login`, `/register`, `/unauthorized`, and the three protected workspace roots (`/patient`, `/operator`, `/admin`). The suggested `/patient/dashboard`, `/operator/dashboard`, and `/admin/dashboard` URLs are **307 redirects** to the canonical workspace roots (`next.config.ts`). Other workspace paths listed above are defined future destinations: they currently return the styled 404 (they are not yet under the guarded workspace layouts) and are intentionally not linked as working features.
 
 ### 6.2 Configuration (`src/constants/navigation.ts`)
 
@@ -473,11 +484,13 @@ To add a navigation destination: add the path to `ROUTES`, then add an item with
 
 - `DashboardSidebar`: desktop sidebar from `lg` (1024px), 256–288px wide, role label, nav list, access-control note, and "Back to public site".
 - `MobileDashboardNavigation`: left-side Sheet menu below `lg`, opened by a menu button in the header; closes when a link is selected.
-- `DashboardHeader`: sticky top bar with mobile menu trigger, breadcrumbs (from `sm`; workspace name on phones), optional page actions, and an optional real `user` summary.
+- `DashboardHeader`: sticky top bar with mobile menu trigger, breadcrumbs (from `sm`; workspace name on phones), optional page actions, and `DashboardAccount` (real `useAuth()` user avatar/name/email + `LogoutButton`).
 - `Breadcrumbs`: `items: { label, href? }[]`, semantic `<nav aria-label="Breadcrumb">` with `aria-current="page"` on the last item.
 - `DashboardLayout`: composes sidebar, header, and a `<main id="main-content">` wrapped in `ResponsiveContainer`.
+- `AuthLoading`: full-page branding + spinner + status text used by the guards while a session or role is being checked.
+- `/unauthorized`: standalone branded access-denied page (header, card, footer) with an `h1` "Access denied", role-aware explanation, "Back to dashboard", and "Go home". It works at mobile and desktop widths without horizontal overflow.
 
-Role layouts are presentation only; they do not authenticate or authorize. API enforcement remains on the server.
+The role layouts are wrapped in `RoleGuard` (`ProtectedRoute` + runtime role check): unauthenticated visitors are redirected to `/login` with a validated `next` return path, and authenticated users with the wrong role are redirected to `/unauthorized`. These guards are UX/navigation controls only; API enforcement remains on the server. The dashboard chrome itself is presentational, aside from `DashboardAccount`/`LogoutButton`, which consume `useAuth()`.
 
 ---
 

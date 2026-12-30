@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
-import { ROUTES } from "@/constants/routes";
+import { useEffect, type ReactNode } from "react";
 import { isUserRole } from "@/constants/roles";
+import { ROUTES } from "@/constants/routes";
 import { useAuth } from "@/providers/auth-provider";
 import type { UserRole } from "@/types/auth";
 import { AuthLoading } from "./auth-loading";
@@ -18,24 +18,15 @@ export interface RoleGuardProps {
 function RoleCheck({ allowedRoles, children }: RoleGuardProps) {
   const router = useRouter();
   const { role, isAuthenticated } = useAuth();
-  const redirectStartedRef = useRef(false);
+  const hasAccess = isAuthenticated && isUserRole(role) && allowedRoles.includes(role);
 
-  // `role` comes from the backend user (or `null`), and is validated at runtime
-  // before being compared with the allowed role list.
-  const hasAccess =
-    isAuthenticated && isUserRole(role) && allowedRoles.includes(role);
-
+  // Re-evaluated whenever the role check fails. No one-shot ref is kept:
+  // Next.js can reveal a previously hidden route tree again on client-side
+  // navigation, and that visit must be redirected too.
   useEffect(() => {
-    if (hasAccess) {
-      redirectStartedRef.current = false;
-      return;
+    if (!hasAccess) {
+      router.replace(ROUTES.unauthorized);
     }
-
-    if (redirectStartedRef.current) {
-      return;
-    }
-    redirectStartedRef.current = true;
-    router.replace(ROUTES.unauthorized);
   }, [hasAccess, router]);
 
   if (!hasAccess) {

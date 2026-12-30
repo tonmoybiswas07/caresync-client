@@ -257,7 +257,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Stateless logout is best-effort on the server. Always clear locally.
     } finally {
       clearAccessToken();
-      setState(UNAUTHENTICATED_STATE);
+      setState((previous) => {
+        // If the logout request itself returned 401 (the token was already
+        // invalid/expired), the shared API client has already recorded
+        // session-expired feedback. Keep that message for the login page
+        // instead of replacing it with a blank signed-out state.
+        if (
+          previous.status === "unauthenticated" &&
+          previous.error?.code === "SESSION_EXPIRED"
+        ) {
+          return { ...previous, pendingAction: null };
+        }
+        return UNAUTHENTICATED_STATE;
+      });
     }
   }, []);
 

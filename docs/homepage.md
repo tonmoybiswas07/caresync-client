@@ -44,9 +44,9 @@ Barrel: `src/components/home/index.ts`.
   - **Doctor name** → `name="search"` (backend: matches doctor name, professional title, or specialization; max 100 chars).
   - **Specialty** → `name="specialization"` (case-insensitive specialization match; max 120 chars), with native `<datalist>` suggestions built from active departments (`GET /api/v1/departments?page=1&limit=100`). The `list` attribute and `<datalist>` are only rendered when suggestions loaded successfully, so the field always works as free text — even when the department request fails.
   - **Search** submit button.
-- Submitting calls `buildDoctorsHref({ search, specialization })` (`src/lib/doctor-search.ts`): values are trimmed, capped to the backend limits, and empty values are omitted. The result is `/doctors` or `/doctors?search=…&specialization=…` — the same URL contract the future `/doctors` listing page reads.
+- Submitting calls `buildDoctorsHref({ search, specialization })` (`src/lib/doctor-search.ts`): values are trimmed, capped to the backend limits, and empty values are omitted. The result is `/doctors` or `/doctors?search=…&specialization=…` — the same URL contract the `/doctors` listing page reads (see [`doctors.md`](doctors.md)).
 - No invented filters (no location, fee, rating, availability, etc.).
-- Client-side navigation to `/doctors` while that route is missing results in a full document load (see Section 6).
+- Navigation to `/doctors` is client-side: the listing opens with the term echoed in its search field and the specialty applied as a filter/chip, and a signed-in session is preserved. The homepage does not fetch or filter doctors itself.
 
 ### Specialties (`specialty-section.tsx`, `specialty-card.tsx`, `specialty-icon.tsx`)
 
@@ -60,7 +60,7 @@ Barrel: `src/components/home/index.ts`.
 
 - **Data source:** `listPublicDoctors({ sortBy: "rating", order: "desc", limit: 6, page: 1 })` → `GET /api/v1/doctors?sortBy=rating&order=desc&page=1&limit=6`. Only approved, active doctors are returned by the backend. The homepage uses rating order without inventing any additional ranking claim.
 - **Card:** reuses the design-system `DoctorCard` with real `PublicDoctorSummary` fields only: photo/initials avatar, name, professional title, specialization badge, qualifications line (now rendered by `DoctorCard`), years of experience, primary clinic (name/city), star rating + review count, availability badge, and consultation fee (`formatCurrency`, BDT).
-- **Actions:** **View Profile** and **Book Appointment** both link to `/doctors/<id>` (`buildDoctorProfileHref`). There is no fake booking modal or invented slot; booking lives on the future profile/booking page.
+- **Actions:** shared `DoctorCardActions` render **View Profile** and **Book Appointment**, both linking to `/doctors/<id>` (`buildDoctorProfileHref`) with the same labels used by the `/doctors` directory. There is no fake booking modal or invented slot; booking lives on the planned `/doctors/[id]` profile/booking page, which is **not implemented yet** (the links currently resolve to the styled 404).
 - **Grid:** 1 column → 2 (`md`) → 3 (`xl`).
 - **Section heading:** eyebrow "Featured doctors", title "Trusted specialists on CareSync", description "A selection of approved doctors from the CareSync directory, sorted by patient rating.", and a **View All Doctors** link → `/doctors`.
 
@@ -153,7 +153,7 @@ Configuration lives in `src/constants/navigation.ts`; active-state logic in `isP
 - **Active states:**
   - Home is current on `/` unless a homepage section fragment (`#specialties`, `#how-it-works`) is active.
   - Specialties and How It Works are current only on `/` while their hash is in the URL.
-  - Find Doctors uses path-prefix matching (`/doctors`, `/doctors/…`), so it is current on `/doctors` and on the styled 404 placeholder for that path.
+  - Find Doctors uses path-prefix matching, so it is current on `/doctors` and on `/doctors/…` (including the styled 404 for the not-yet-built profile route).
   - Active links get `aria-current="page"` and a visible underline/background indicator.
 - **Hydration-safe active state:** the shared 404 page is statically prerendered and does not know the requested pathname on the server. `useHydrated()` (`useSyncExternalStore`) defers pathname-based active states until after hydration, preventing hydration mismatches; hash-based states are read through `useHash()`, which subscribes to `hashchange`, `popstate`, and the custom `caresync:hashchange` event.
 
@@ -207,12 +207,12 @@ Verified at 390×844, 768×1024, 1024×768 and 1280×900 with no horizontal over
 
 ## 6. Known dependencies and limitations
 
-- **`/doctors` listing (Part 04B):** the route does not exist yet. Navbar links, hero CTA, search submissions, specialty "View doctors", featured-doctor actions, CTA and footer links resolve to a **styled 404** (`src/app/not-found.tsx` with public chrome) until the listing page ships. Because the route is missing, Next resolves it with a **full document navigation**, which ends the in-memory session; signed-in visitors who follow a `/doctors` link while this state lasts arrive on the placeholder with the guest navbar. Once `/doctors` exists, navigation becomes client-side and keeps the session.
-- **`/doctors/[id]` profile/booking page:** not implemented. "View Profile" and "Book Appointment" on featured doctors (and the signed-in Book Appointment nav destination) point to `/doctors/<id>`, which currently shows the styled 404. No fake booking flow is presented.
-- **Specialties come from departments:** there is no `/specialties` or `/departments` page in this stage; `GET /departments` (limit 6) is the live catalog, and doctor `specialization` is free text, so filtering by a department name depends on consistent naming in doctor records.
+- **`/doctors` listing (Part 04B — implemented):** the route now exists (see [`doctors.md`](doctors.md)). Navbar links, hero CTA, search submissions, specialty "View doctors", the CTA and footer links all open the live directory; homepage search terms and specialty names are applied there server-side. Navigation is client-side and keeps the in-memory session alive for signed-in visitors (dashboard → `/doctors`, `/doctors` → homepage, homepage search while signed in, signed-in navbar Book Appointment → `/doctors`).
+- **`/doctors/[id]` profile/booking page:** still not implemented. **View Profile** and **Book Appointment** on featured doctors (and on directory cards) point to `/doctors/<id>`, which currently shows the styled 404. No fake booking flow or booking API call is presented, and the booking flow's authentication/return-path handling remains a dependency for that stage.
+- **Specialties come from departments:** there is no `/specialties` or `/departments` page in this stage; `GET /departments` (limit 6 on the homepage, limit 100 for directory filter options) is the live catalog, and doctor `specialization` is free text, so filtering by a department name depends on consistent naming in doctor records.
 - **Search suggestions:** the `<datalist>` is fetched once on mount alongside the specialty cards. Retrying a failed specialties section does not refetch the suggestion list; the field remains free-text and search still works.
 - **`/departments` route:** the previously listed destination is not implemented and is not linked from the homepage navigation or footer.
-- **Auth persistence:** the access token remains memory-only, so reloading the page (including the full-load `/doctors` placeholder) signs the visitor out.
+- **Auth persistence:** the access token remains memory-only, so a **full page reload** (on any route, including `/doctors`) or a new tab still signs the visitor out. Client-side navigation between `/`, `/doctors` and the workspaces keeps the session.
 
 ---
 
@@ -231,5 +231,6 @@ Verified at 390×844, 768×1024, 1024×768 and 1280×900 with no horizontal over
   - **Seeded database:** 26/26 checks — live departments, doctors, icons, fees, links, search navigation and `<datalist>` suggestions.
   - **Network interruption:** 34/34 checks — held requests show accessible skeletons, release renders live cards, failed requests show visitor-friendly `role="alert"` cards with retry (per-section), search still works with APIs down, no raw error text, no console errors.
   - **Responsive / mobile menu:** 43/43 checks — the viewport matrix above, plus mobile sheet open/Escape/focus-return, hash navigation with sticky-header offset, return-home reset, and active states.
-  - **Authentication-aware navigation:** 26/26 checks — signed-in desktop and mobile nav, account menu, Dashboard/Book Appointment destinations, sign-out (`POST /auth/logout`, redirect, toast, guest nav restored), and the documented `/doctors` placeholder behavior.
+  - **Authentication-aware navigation:** 26/26 checks — signed-in desktop and mobile nav, account menu, Dashboard/Book Appointment destinations, sign-out (`POST /auth/logout`, redirect, toast, guest nav restored), and the documented `/doctors` placeholder behavior at the time of Part 04A.
 - Automated browser scripts were run from a temporary harness outside the repository; the repo itself contains no E2E suite yet.
+- **Part 04B update:** `/doctors` is now implemented (see [`doctors.md`](doctors.md)); the homepage placeholder limitation above no longer applies. Part 04B re-verified the homepage → directory handoff, shared card actions, and session preservation across `dashboard → /doctors → homepage → search` (23/23 integration checks). `/doctors/[id]` remains a dependency.

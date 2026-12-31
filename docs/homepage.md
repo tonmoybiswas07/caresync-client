@@ -34,7 +34,7 @@ Barrel: `src/components/home/index.ts`.
 - **Description:** "Connect with trusted healthcare professionals and book appointments easily with CareSync."
 - **Primary CTA "Find Doctors"** → `/doctors` (primary button, arrow icon).
 - **Secondary CTA "How It Works"** → `/#how-it-works` via `SiteLink`, so it scrolls in-page on the homepage and navigates home from other public pages.
-- **Visual:** `next/image` with a static import of `public/images/hero-consultation.webp` (`fill`, `priority`, `placeholder="blur"`, responsive `sizes`, alt text "A doctor explaining scan results to a patient during a consultation"). Two small floating cards are generic, decorative UI highlights (`aria-hidden`); they contain no fabricated statistics.
+- **Visual:** `next/image` with a static import of `public/images/hero-consultation.webp` (`fill`, `priority`, `placeholder="blur"`, responsive `sizes`, alt text "A doctor explaining scan results to a patient during a consultation"). Two small floating cards are generic product highlights ("Easy appointment booking", "Verified specialists"); they are static copy, not live data, and contain no fabricated statistics.
 - **Layout:** two-column on `lg` (1024px+) with the image on the right; stacked text-above-image below `lg`. CTAs stack below `sm` (640px) and sit inline from `sm`.
 - **Backdrop:** soft teal/blue gradient with a dot-grid pattern. No continuous animations; only subtle hover/transition effects that respect `prefers-reduced-motion`.
 

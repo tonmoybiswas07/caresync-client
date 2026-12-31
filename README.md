@@ -2,7 +2,7 @@
 
 Next.js (App Router) frontend for **CareSync — Next-Gen Telehealth & Specialist Care Booking**.
 
-This package contains the frontend foundation and design system plus the authentication system: routing, theme tokens, shadcn/ui primitives, shared, healthcare, form, and dashboard components, public navigation, providers, validation schemas, a centralized API client wired to the real CareSync backend, and an `AuthProvider` / `useAuth()` layer backed by the verified auth endpoints. The **login**, **patient registration**, **access-denied (`/unauthorized`)**, and **protected patient / operator / admin workspaces** are implemented on top of it, with role-based route guards, safe return-path redirects, and logout. Feature pages inside the workspaces (appointments, profiles, user management, etc.) and booking/payments are intentionally **not** implemented yet — there are no mock users, fake records, or placeholder credentials in this codebase.
+This package contains the frontend foundation and design system plus the authentication system: routing, theme tokens, shadcn/ui primitives, shared, healthcare, form, and dashboard components, public navigation, providers, validation schemas, a centralized API client wired to the real CareSync backend, and an `AuthProvider` / `useAuth()` layer backed by the verified auth endpoints. The **public homepage (`/`)** is implemented as a statically prerendered shell with doctor search, live specialties and featured doctors from the public API, how-it-works, benefits, an appointment CTA, and an auth-aware public navbar and footer (see [`docs/homepage.md`](docs/homepage.md)). The **login**, **patient registration**, **access-denied (`/unauthorized`)**, and **protected patient / operator / admin workspaces** are implemented on top of it, with role-based route guards, safe return-path redirects, and logout. Feature pages inside the workspaces (appointments, profiles, user management, etc.), the doctor listing/profile pages, and booking/payments are intentionally **not** implemented yet — there are no mock users, fake records, or placeholder credentials in this codebase.
 
 - **Framework:** Next.js 16.5.3 (App Router, React 19, Turbopack) with Cache Components and Partial Prefetching enabled
 - **Language:** TypeScript (strict)
@@ -10,7 +10,7 @@ This package contains the frontend foundation and design system plus the authent
 - **Motion:** Framer Motion (respects `prefers-reduced-motion`)
 - **Forms & validation:** React Hook Form + Zod (+ `@hookform/resolvers`)
 - **Data:** Axios (single shared instance) + Sonner for toasts
-- **Docs:** [`docs/design-system.md`](docs/design-system.md) · [`docs/authentication.md`](docs/authentication.md)
+- **Docs:** [`docs/design-system.md`](docs/design-system.md) · [`docs/authentication.md`](docs/authentication.md) · [`docs/homepage.md`](docs/homepage.md)
 
 > Next.js 16 has breaking changes compared to older versions. See `AGENTS.md` and the bundled docs in `node_modules/next/dist/docs/` before adding routes or layouts.
 
@@ -66,7 +66,7 @@ Root convenience scripts (`npm run dev:client`, `npm run build`, `npm run lint`,
 
 1. Start the API from `server/` (default `http://localhost:5001`). It must be configured with `MONGODB_URI`, `CORS_ORIGIN=http://localhost:3000`, and `JWT_ACCESS_SECRET` (see `server/.env.example`).
 2. Start the client with `npm run dev` and open `http://localhost:3000`.
-3. Use the **Backend connection** card on the landing page (button *Check connection*) to call `GET /api/v1/health` through the shared API client. The check runs only on demand — it is not fired during prerender or page load.
+3. Open `http://localhost:3000`. The homepage's **Specialties** and **Featured Doctors** sections load live data from `GET /api/v1/departments` and `GET /api/v1/doctors` after mount, each with its own skeleton, empty, and error/retry state. Submitting the doctor search navigates to `/doctors?search=…&specialization=…`. No API calls are made during prerender or build.
 
 The browser calls the API directly and must be allowed by the server's `CORS_ORIGIN` allow-list. Access control for protected endpoints is enforced by the backend; the client only stores and attaches the access token it is given.
 
@@ -76,12 +76,13 @@ The browser calls the API directly and must be allowed by the server's `CORS_ORI
 client/
 ├── docs/
 │   ├── design-system.md              # Tokens, typography, components, navigation, accessibility
-│   └── authentication.md             # Auth contract, token strategy, provider, error mapping, backend gaps
+│   ├── authentication.md             # Auth contract, token strategy, provider, error mapping, backend gaps
+│   └── homepage.md                   # Public homepage: sections, API integration, navigation, dependencies
 ├── src/
 │   ├── app/
-│   │   ├── (public)/                 # Public route group
+│   │   ├── (public)/                 # Public route group (homepage + dev-only preview, no auth guard)
 │   │   │   ├── layout.tsx            # PublicNavbar + main + PublicFooter
-│   │   │   ├── page.tsx              # Temporary setup / status landing page
+│   │   │   ├── page.tsx              # Public homepage (static shell + client data islands)
 │   │   │   └── design-system/        # Dev-only component preview (404 in production)
 │   │   ├── (auth)/                   # Auth route group: layout, shared brand panel, login/, register/
 │   │   ├── (patient)/
@@ -109,19 +110,22 @@ client/
 │   │   ├── shared/                   # Logo, PageHeader, SectionHeading, FormField, StatusBadge, SearchInput, PaginationControls, ConfirmDialog, ResponsiveContainer, ApiStatusCard, PortalPlaceholder
 │   │   ├── feedback/                 # LoadingSpinner, LoadingSkeleton, EmptyState, ErrorState
 │   │   ├── healthcare/               # DoctorCard, DoctorAvatar, DoctorRating, SpecializationBadge, AppointmentStatusBadge, AppointmentCard, ConsultationFee, DashboardStatCard
-│   │   └── forms/                    # FormInput, FormPasswordInput, FormSelect, FormTextarea, SubmitButton
+│   │   ├── forms/                    # FormInput, FormPasswordInput, FormSelect, FormTextarea, SubmitButton
+│   │   └── home/                     # HeroSection, DoctorSearch, SpecialtySection, SpecialtyCard, SpecialtyIcon, FeaturedDoctorsSection, HowItWorksSection, BenefitsSection, AppointmentCta
 │   ├── config/                       # Env validation and site metadata
 │   ├── constants/                    # Routes, role navigation, role metadata, typography, appointment display metadata
-│   ├── hooks/                        # useApiHealth
+│   ├── hooks/                        # useApiHealth, useAsyncResource, useHash, useHydrated, useSignOut
 │   ├── lib/
 │   │   ├── api/                      # Axios client, interceptors, ApiError, response guards
 │   │   ├── auth/                     # In-memory token store, session-expired events, safe auth errors, redirect/return-path validation
+│   │   ├── doctor-search.ts          # Doctor search query contract and `/doctors` URL builder
 │   │   ├── format.ts                 # formatCurrency, formatDate, formatTime, formatTimeRange, getInitials, humanizeEnum
+│   │   ├── home-navigation.ts        # Homepage fragment navigation helpers
 │   │   └── utils.ts                  # cn() helper
 │   ├── providers/                    # AppProviders (MotionConfig, TooltipProvider, AuthProvider, Toaster)
 │   ├── schemas/                      # Zod schemas mirroring backend auth validation
-│   ├── services/                     # Typed API service functions (health, auth)
-│   └── types/                        # API envelope, role, UI, appointment, and doctor types
+│   ├── services/                     # Typed API service functions (health, auth, doctor, department)
+│   └── types/                        # API envelope, role, UI, appointment, doctor, and department types
 ├── .env.example
 ├── components.json                   # shadcn/ui configuration
 ├── next.config.ts
@@ -135,9 +139,10 @@ The UI is built on a small, healthcare-focused design system. Full documentation
 - **Tokens:** `src/app/globals.css` defines the palette (`Primary #0D9488`, `Secondary #2563EB`, `Background #F8FAFC`, `Foreground #0F172A`, `Surface #FFFFFF`, `Success #16A34A`, `Warning #D97706`, `Destructive #DC2626`, `Muted #64748B`, `Border #E2E8F0`) plus accessible `-strong`, `-subtle`, and `-subtle-foreground` companions as CSS variables exposed to Tailwind v4 via `@theme inline`. Solid fills and small text use the `-strong` shades so text meets WCAG AA.
 - **Typography:** no external font requests. Sorted stacks in `@theme` prefer a locally installed Inter and fall back to system UI fonts. Shared class strings live in `src/constants/typography.ts`.
 - **Fonts removed from build:** `next/font/google` is not used, so production builds never depend on fetching fonts at build time.
-- **Components:** shadcn/ui primitives in `components/ui`, shared components in `components/shared` and `components/feedback`, presentational healthcare cards and badges in `components/healthcare`, React Hook Form field wrappers in `components/forms`, public chrome in `components/layout`, and role-aware dashboard chrome in `components/dashboard`.
+- **Components:** shadcn/ui primitives in `components/ui`, shared components in `components/shared` and `components/feedback`, presentational healthcare cards and badges in `components/healthcare`, React Hook Form field wrappers in `components/forms`, public homepage sections in `components/home`, public chrome in `components/layout`, and role-aware dashboard chrome in `components/dashboard`.
 - **Navigation:** public links, auth links, footer links, and the patient / operator / admin dashboard menus are configured centrally in `src/constants/navigation.ts`; all paths live in `src/constants/routes.ts`. Navigation components perform no authentication; the API enforces access control.
-- **Dev preview:** `/design-system` renders every token and component for local inspection. It calls `notFound()` when `NODE_ENV === "production"` (returns 404 in production builds) and is noindexed. The landing page only links to it outside production.
+- **Dev preview:** `/design-system` renders every token and component for local inspection. It calls `notFound()` when `NODE_ENV === "production"` (returns 404 in production builds) and is noindexed. It is not linked from the public site.
+- **Homepage data:** the Specialties and Featured Doctors sections are rendered from live `GET /api/v1/departments` and `GET /api/v1/doctors` responses only; see [`docs/homepage.md`](docs/homepage.md).
 - **No fake data:** healthcare cards are presentational and accept typed props; the preview uses obvious placeholder labels (`Doctor name`, `Metric label`, `Sample action`), and nothing in the client contains mock patients, doctors, appointments, or credentials.
 - **Forms foundation:** React Hook Form + Zod field wrappers (`FormInput`, `FormPasswordInput`, `FormSelect`, `FormTextarea`) with accessible labels, descriptions, required indicators, error association, and a loading `SubmitButton`. The login and patient registration forms are built on these wrappers and `src/schemas/auth.ts`.
 
@@ -180,7 +185,8 @@ Full details, verified backend contract, error mapping table, and backend cookie
 
 | Route group  | Paths                                 | Current state                                                                                       |
 | ------------ | ------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `(public)`   | `/`                                   | Temporary setup/status landing page (PublicNavbar + PublicFooter)                                   |
+| `(public)`   | `/`                                   | Public homepage — hero, doctor search, live specialties, featured doctors, how it works, benefits, CTA (see `docs/homepage.md`) |
+| —            | `/doctors`, `/doctors/[id]`           | Not implemented yet (Part 04B) — resolve to the styled 404; homepage search, cards, CTA and navbar link here                        |
 | `(public)`   | `/design-system`                      | Dev-only component preview — returns 404 in production builds                                       |
 | `(auth)`     | `/login`, `/register`                 | Sign-in and patient registration (shared branded card layout); signed-in visitors are redirected    |
 | —            | `/unauthorized`                       | Standalone access-denied page (`noindex`); role-aware "Back to dashboard" and "Go home"             |
@@ -226,10 +232,11 @@ Included:
 - Zod schemas for login/register, React Hook Form + resolvers installed
 - Login page (`/login`) and patient registration page (`/register`) wired to the live auth API, including field-level validation, password visibility toggles, API/network error handling, and the post-registration redirect to sign-in
 - Protected routes and role-based access control: `ProtectedRoute`, `RoleGuard`, `AuthLoading`, and `LogoutButton` in `src/components/auth/`, safe return-path validation in `src/lib/auth/redirect.ts`, guarded patient/operator/admin layouts, role-aware `/unauthorized` page, `/…/dashboard` 307 aliases, session-expired redirect with `next`, and header account summary + sign-out
-- Landing page with setup status, foundation overview, workspace links, and an on-demand backend health check
+- Public homepage (`/`): responsive hero with local Next.js Image, doctor search by name/specialty (`search` + `specialization` query parameters on the way to `/doctors`), live Specialties grid from departments, Featured Doctors from the public doctors API with loading/empty/error+retry states, How It Works, Why Choose CareSync, appointment CTA, and an auth-aware navbar/footer — see [`docs/homepage.md`](docs/homepage.md)
 
 Not included yet (planned for later stages):
 
+- Doctor listing (`/doctors`) and doctor profile/booking pages (`/doctors/[id]`) — the homepage search, specialty cards, featured-doctor actions, CTA, navbar and footer link to these routes, which currently render the styled 404 until Part 04B
 - Password recovery and email verification (backend endpoints do not exist yet)
 - Refresh-token flow, HttpOnly cookie sessions, and persistent login across reloads or new tabs (backend does not support these yet — see [`docs/authentication.md`](docs/authentication.md))
 - Patient, operator, and admin feature modules and their child routes (appointments, profiles, verification, payments, etc., such as `/patient/appointments`, `/operator/availability`, `/admin/users`); these paths currently return 404

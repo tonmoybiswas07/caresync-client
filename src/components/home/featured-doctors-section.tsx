@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { LoadingSkeleton } from "@/components/feedback/loading-skeleton";
 import { DoctorCard } from "@/components/healthcare/doctor-card";
+import { DoctorCardActions } from "@/components/healthcare/doctor-card-actions";
 import { ResponsiveContainer } from "@/components/shared/responsive-container";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -115,22 +116,7 @@ export function FeaturedDoctorsSection() {
                       doctor={doctor}
                       href={profileHref}
                       actions={
-                        <>
-                          <Link
-                            href={profileHref}
-                            aria-label={`View profile: ${doctor.name}`}
-                            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-                          >
-                            View Profile
-                          </Link>
-                          <Link
-                            href={profileHref}
-                            aria-label={`Book appointment with ${doctor.name}`}
-                            className={cn(buttonVariants({ size: "sm" }))}
-                          >
-                            Book Appointment
-                          </Link>
-                        </>
+                        <DoctorCardActions doctorName={doctor.name} profileHref={profileHref} />
                       }
                     />
                   </li>

@@ -22,6 +22,10 @@ export {
   type DoctorCardDoctor,
   type DoctorCardProps,
 } from "./doctor-card";
+export {
+  DoctorCardActions,
+  type DoctorCardActionsProps,
+} from "./doctor-card-actions";
 export { DoctorRating, type DoctorRatingProps } from "./doctor-rating";
 export {
   SpecializationBadge,

@@ -1,5 +1,5 @@
 import { apiRequest } from "@/lib/api/client";
-import type { PublicDoctorSummary } from "@/types/doctor";
+import type { PublicDoctorDetailResponse, PublicDoctorSummary } from "@/types/doctor";
 
 const DOCTORS_BASE_PATH = "/doctors";
 
@@ -7,14 +7,19 @@ const DOCTORS_BASE_PATH = "/doctors";
 export const DOCTOR_SORT_FIELDS = ["rating", "experience", "fee", "name"] as const;
 export type DoctorSortField = (typeof DOCTOR_SORT_FIELDS)[number];
 
-export type DoctorSortOrder = "asc" | "desc";
+export const DOCTOR_SORT_ORDERS = ["asc", "desc"] as const;
+export type DoctorSortOrder = (typeof DOCTOR_SORT_ORDERS)[number];
 
 /** Backend limits for `GET /doctors` (`page` ≥ 1, `limit` 1–50). */
 export const DOCTOR_LIST_LIMITS = {
   maxLimit: 50,
   maxSearchLength: 100,
   maxSpecializationLength: 120,
+  maxExperienceYears: 80,
+  maxRating: 5,
 } as const;
+
+const OBJECT_ID_HEX_PATTERN = /^[0-9a-fA-F]{24}$/;
 
 /** `data` payload of `GET /api/v1/doctors`. */
 export interface PublicDoctorListResponse {
@@ -27,11 +32,29 @@ export interface PublicDoctorListResponse {
   hasPreviousPage: boolean;
 }
 
+/**
+ * Supported query parameters of `GET /api/v1/doctors`
+ * (`validateListPublicDoctorsQuery` in the backend).
+ */
 export interface ListPublicDoctorsParams {
   /** Matches doctor name, professional title or specialization (≤ 100 chars). */
   search?: string;
   /** Case-insensitive specialization match (≤ 120 chars). */
   specialization?: string;
+  /** Active clinic ObjectId (24 hex characters). */
+  clinicId?: string;
+  /** Minimum consultation fee (≥ 0). */
+  minFee?: number;
+  /** Maximum consultation fee (≥ 0, must be ≥ `minFee`). */
+  maxFee?: number;
+  /** Minimum years of experience (0–80). */
+  minExperience?: number;
+  /** Maximum years of experience (0–80, must be ≥ `minExperience`). */
+  maxExperience?: number;
+  /** Minimum average rating (0–5). */
+  minRating?: number;
+  /** `true` = available doctors only; `false` = unavailable doctors only. */
+  available?: boolean;
   page?: number;
   /** 1–50; the backend default is 10. */
   limit?: number;
@@ -39,16 +62,44 @@ export interface ListPublicDoctorsParams {
   order?: DoctorSortOrder;
 }
 
+function clampNumber(value: number, min: number, max?: number): number | undefined {
+  if (!Number.isFinite(value)) {
+    return undefined;
+  }
+  const clamped = Math.max(min, value);
+  return max !== undefined ? Math.min(clamped, max) : clamped;
+}
+
+function addOptionalNumber(
+  query: Record<string, string | number | boolean>,
+  key: string,
+  value: number | undefined,
+  min: number,
+  max?: number,
+): void {
+  if (typeof value !== "number") {
+    return;
+  }
+  const safe = clampNumber(value, min, max);
+  if (safe !== undefined) {
+    query[key] = safe;
+  }
+}
+
 /**
- * Public `GET /api/v1/doctors` — approved, active doctors only. Uses the shared
- * API client with `skipAuth: true`. Only query parameters supported by the
- * backend are sent; empty values are omitted.
+ * Public `GET /api/v1/doctors` — approved, active doctors only.
+ *
+ * Supports server-side search, filtering, sorting and pagination using only
+ * the parameters accepted by the backend. Uses the shared API client with
+ * `skipAuth: true`, so the directory stays public and a `401` never affects an
+ * existing session. Empty values are omitted and out-of-range values are
+ * clamped or dropped instead of producing a backend validation error.
  */
 export async function listPublicDoctors(
   params: ListPublicDoctorsParams = {},
   signal?: AbortSignal,
 ): Promise<PublicDoctorListResponse> {
-  const query: Record<string, string | number> = {};
+  const query: Record<string, string | number | boolean> = {};
 
   const search = params.search?.trim().slice(0, DOCTOR_LIST_LIMITS.maxSearchLength);
   if (search) {
@@ -60,6 +111,33 @@ export async function listPublicDoctors(
     .slice(0, DOCTOR_LIST_LIMITS.maxSpecializationLength);
   if (specialization) {
     query.specialization = specialization;
+  }
+
+  const clinicId = params.clinicId?.trim();
+  if (clinicId && OBJECT_ID_HEX_PATTERN.test(clinicId)) {
+    query.clinicId = clinicId;
+  }
+
+  addOptionalNumber(query, "minFee", params.minFee, 0);
+  addOptionalNumber(query, "maxFee", params.maxFee, 0);
+  addOptionalNumber(
+    query,
+    "minExperience",
+    params.minExperience,
+    0,
+    DOCTOR_LIST_LIMITS.maxExperienceYears,
+  );
+  addOptionalNumber(
+    query,
+    "maxExperience",
+    params.maxExperience,
+    0,
+    DOCTOR_LIST_LIMITS.maxExperienceYears,
+  );
+  addOptionalNumber(query, "minRating", params.minRating, 0, DOCTOR_LIST_LIMITS.maxRating);
+
+  if (typeof params.available === "boolean") {
+    query.available = params.available;
   }
 
   if (params.sortBy) {
@@ -84,4 +162,23 @@ export async function listPublicDoctors(
   });
 
   return response.data;
+}
+
+/**
+ * Public `GET /api/v1/doctors/:id` — one approved doctor with active clinics.
+ * Prepared for the doctor profile page (`/doctors/[id]`); throws a normalized
+ * `ApiError` (404/400) when the doctor is missing or the id is invalid.
+ */
+export async function getPublicDoctorById(
+  doctorId: string,
+  signal?: AbortSignal,
+): Promise<PublicDoctorSummary> {
+  const response = await apiRequest<PublicDoctorDetailResponse>({
+    method: "GET",
+    url: `${DOCTORS_BASE_PATH}/${encodeURIComponent(doctorId)}`,
+    skipAuth: true,
+    signal,
+  });
+
+  return response.data.doctor;
 }

@@ -5,10 +5,15 @@ import { ApiError } from "@/lib/api/errors";
 
 export type AsyncResourceStatus = "loading" | "success" | "error";
 
-interface AsyncResourceState<T> {
+interface AsyncResourceData<T> {
   status: AsyncResourceStatus;
   data: T | null;
   errorMessage: string | null;
+}
+
+interface AsyncResourceState<T> extends AsyncResourceData<T> {
+  /** `resetKey` of the request that produced this state (`null` when unused). */
+  key: string | null;
 }
 
 export interface UseAsyncResourceResult<T> {
@@ -19,7 +24,20 @@ export interface UseAsyncResourceResult<T> {
   reload: () => void;
 }
 
-const INITIAL_STATE: AsyncResourceState<never> = {
+export interface UseAsyncResourceOptions {
+  /**
+   * Identifies the current request parameters (for example a serialized
+   * filter query). When it changes, the hook immediately reports `loading`
+   * instead of exposing data fetched for the previous key, and responses from
+   * earlier keys can never overwrite the current one.
+   *
+   * Provide a new key whenever `loader` starts representing a different
+   * resource. Omit it for one-off sections whose loader never changes.
+   */
+  resetKey?: string | number;
+}
+
+const INITIAL_DATA: AsyncResourceData<never> = {
   status: "loading",
   data: null,
   errorMessage: null,
@@ -53,20 +71,24 @@ function getSectionErrorMessage(error: unknown): string {
  * Runs a public, abortable data loader on mount and exposes a retry action.
  *
  * - Starts in `loading` and only calls `setState` asynchronously from the
- *   request callbacks, so it is safe for statically prerendered pages and does
- *   not fetch during the server build.
+ *   request callbacks (or from the event-handler retry), so it is safe for
+ *   statically prerendered pages and does not fetch during the server build.
  * - Aborts the in-flight request on unmount or before a new run, and ignores
  *   stale responses so a slow earlier request can never overwrite a newer one.
- * - `loader` must be a stable function (e.g. declared at module scope);
- *   changing its identity starts a new request.
- *
- * Used for homepage sections that depend on the public doctor and department
- * APIs, keeping each section's loading, empty and error states independent.
+ * - `loader` must be a stable function (e.g. declared at module scope or
+ *   wrapped in `useCallback`); changing its identity starts a new request.
+ * - Pass `resetKey` when the loader depends on changing parameters: a new key
+ *   presents the loading state in the same render and drops earlier results.
  */
 export function useAsyncResource<T>(
   loader: (signal: AbortSignal) => Promise<T>,
+  options: UseAsyncResourceOptions = {},
 ): UseAsyncResourceResult<T> {
-  const [state, setState] = useState<AsyncResourceState<T>>(INITIAL_STATE);
+  const resourceKey = options.resetKey === undefined ? null : String(options.resetKey);
+  const [state, setState] = useState<AsyncResourceState<T>>(() => ({
+    key: resourceKey,
+    ...INITIAL_DATA,
+  }));
   const [reloadToken, setReloadToken] = useState(0);
   const requestIdRef = useRef(0);
 
@@ -74,13 +96,14 @@ export function useAsyncResource<T>(
     const controller = new AbortController();
     requestIdRef.current += 1;
     const requestId = requestIdRef.current;
+    const requestKey = resourceKey;
 
     loader(controller.signal).then(
       (data) => {
         if (controller.signal.aborted || requestIdRef.current !== requestId) {
           return;
         }
-        setState({ status: "success", data, errorMessage: null });
+        setState({ key: requestKey, status: "success", data, errorMessage: null });
       },
       (error: unknown) => {
         if (controller.signal.aborted || requestIdRef.current !== requestId) {
@@ -91,6 +114,7 @@ export function useAsyncResource<T>(
           return;
         }
         setState({
+          key: requestKey,
           status: "error",
           data: null,
           errorMessage: getSectionErrorMessage(error),
@@ -101,12 +125,28 @@ export function useAsyncResource<T>(
     return () => {
       controller.abort();
     };
-  }, [loader, reloadToken]);
+  }, [loader, reloadToken, resourceKey]);
 
   const reload = useCallback(() => {
-    setState(INITIAL_STATE);
+    setState((previous) => ({
+      key: previous.key,
+      status: "loading",
+      data: null,
+      errorMessage: null,
+    }));
     setReloadToken((token) => token + 1);
   }, []);
 
-  return { ...state, reload };
+  // A new resetKey derived during render presents loading immediately, before
+  // the effect that starts the new request runs.
+  const isCurrentResource = resourceKey === null || state.key === resourceKey;
+  const visibleState: AsyncResourceData<T> = isCurrentResource
+    ? {
+        status: state.status,
+        data: state.data,
+        errorMessage: state.errorMessage,
+      }
+    : INITIAL_DATA;
+
+  return { ...visibleState, reload };
 }

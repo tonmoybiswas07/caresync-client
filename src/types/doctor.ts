@@ -1,7 +1,7 @@
 /**
  * Public doctor shapes mirrored from the CareSync API.
  * Source of truth: `server/src/modules/doctor/doctor.service.ts`
- * (`PublicDoctorSummary`, `PublicDoctorClinicSummary`).
+ * (`PublicDoctorSummary`, `PublicDoctorClinicSummary`, `getPublicDoctorById`).
  */
 
 export interface PublicDoctorClinicSummary {
@@ -27,4 +27,9 @@ export interface PublicDoctorSummary {
   averageRating: number;
   totalReviews: number;
   isAvailable: boolean;
+}
+
+/** `data` payload of `GET /api/v1/doctors/:id`. */
+export interface PublicDoctorDetailResponse {
+  doctor: PublicDoctorSummary;
 }

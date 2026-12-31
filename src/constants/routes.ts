@@ -64,6 +64,8 @@ export const ROUTES = {
  * - `next` carries a validated, app-relative workspace path (for example
  *   `/patient/appointments`) so a visitor who was sent to `/login` from a
  *   protected page can return there after signing in with the matching role.
+ *   Patients may also carry a safe doctor profile path (`/doctors/<id>`) from
+ *   the profile booking card so they return to that doctor after signing in.
  */
 export const AUTH_QUERY_PARAMS = {
   registered: "registered",

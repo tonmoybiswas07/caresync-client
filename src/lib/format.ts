@@ -67,6 +67,37 @@ export function formatDate(
   }
 }
 
+/**
+ * Formats an ISO date / Date value with its weekday, e.g. `Thu, Dec 31, 2026`.
+ * Uses UTC by default for the same reason as `formatDate`.
+ */
+export function formatWeekday(
+  value: string | Date | null | undefined,
+  options: FormatDateOptions = {},
+): string | null {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  const { timeZone = "UTC", locale = DEFAULT_LOCALE } = options;
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone,
+    }).format(date);
+  } catch {
+    return null;
+  }
+}
+
 /** Converts a 24-hour `HH:MM` time string to `h:mm AM/PM`. */
 export function formatTime(time: string | null | undefined): string | null {
   if (!time) {

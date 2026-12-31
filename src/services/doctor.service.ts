@@ -1,7 +1,17 @@
 import { apiRequest } from "@/lib/api/client";
+import type { PaginationMeta } from "@/types/api";
 import type { PublicDoctorDetailResponse, PublicDoctorSummary } from "@/types/doctor";
+import type { PublicDoctorSlot } from "@/types/slot";
 
 const DOCTORS_BASE_PATH = "/doctors";
+
+/** Backend limits for `GET /doctors/:doctorId/slots` (`slot.validation.ts`). */
+export const DOCTOR_SLOT_LIMITS = {
+  defaultLimit: 20,
+  maxLimit: 50,
+} as const;
+
+const DATE_YMD_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Sort fields accepted by `GET /doctors` (`doctor.validation.ts`). */
 export const DOCTOR_SORT_FIELDS = ["rating", "experience", "fee", "name"] as const;
@@ -166,7 +176,7 @@ export async function listPublicDoctors(
 
 /**
  * Public `GET /api/v1/doctors/:id` — one approved doctor with active clinics.
- * Prepared for the doctor profile page (`/doctors/[id]`); throws a normalized
+ * Used by the doctor profile page (`/doctors/[id]`); throws a normalized
  * `ApiError` (404/400) when the doctor is missing or the id is invalid.
  */
 export async function getPublicDoctorById(
@@ -181,4 +191,65 @@ export async function getPublicDoctorById(
   });
 
   return response.data.doctor;
+}
+
+/** Query parameters of `GET /api/v1/doctors/:doctorId/slots`. */
+export interface ListPublicDoctorSlotsParams {
+  /** 1-based page number. */
+  page?: number;
+  /** 1–50; the backend default is 20. */
+  limit?: number;
+  /** Exact UTC calendar day in `YYYY-MM-DD` format. Omit for all upcoming days. */
+  date?: string;
+}
+
+/** `data` + `meta` payload of `GET /api/v1/doctors/:doctorId/slots`. */
+export interface PublicDoctorSlotsResponse {
+  slots: PublicDoctorSlot[];
+  meta: PaginationMeta;
+}
+
+/**
+ * Public `GET /api/v1/doctors/:doctorId/slots` — upcoming `"available"` slots
+ * for an approved, active doctor, sorted by date and start time (server-side).
+ * The backend only returns slots whose status is `"available"` and whose date
+ * is today (UTC) or later; `meta.total` is the total number of such slots.
+ *
+ * Uses the shared API client with `skipAuth: true` so the profile page stays
+ * public and a `401` never affects an existing session. Out-of-range paging
+ * values are clamped and malformed dates are dropped instead of producing a
+ * backend validation error. Throws a normalized `ApiError` (400/404) when the
+ * doctor id is invalid or the doctor is not publicly visible.
+ */
+export async function listPublicDoctorSlots(
+  doctorId: string,
+  params: ListPublicDoctorSlotsParams = {},
+  signal?: AbortSignal,
+): Promise<PublicDoctorSlotsResponse> {
+  const query: Record<string, string | number> = {};
+
+  if (typeof params.page === "number" && Number.isFinite(params.page)) {
+    query.page = Math.max(1, Math.floor(params.page));
+  }
+  if (typeof params.limit === "number" && Number.isFinite(params.limit)) {
+    query.limit = Math.min(
+      Math.max(Math.floor(params.limit), 1),
+      DOCTOR_SLOT_LIMITS.maxLimit,
+    );
+  }
+
+  const date = params.date?.trim();
+  if (date && DATE_YMD_PATTERN.test(date)) {
+    query.date = date;
+  }
+
+  const response = await apiRequest<{ slots: PublicDoctorSlot[] }, PaginationMeta>({
+    method: "GET",
+    url: `${DOCTORS_BASE_PATH}/${encodeURIComponent(doctorId)}/slots`,
+    params: query,
+    skipAuth: true,
+    signal,
+  });
+
+  return { slots: response.data.slots, meta: response.meta };
 }

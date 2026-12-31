@@ -8,8 +8,9 @@ export interface DoctorCardActionsProps {
   /** Public profile URL (`/doctors/:id`). */
   profileHref: string;
   /**
-   * Booking destination. Defaults to the profile page, which hosts the
-   * booking flow once `/doctors/[id]` ships — no fake booking is created here.
+   * Booking destination. Defaults to the profile page (`/doctors/[id]`), whose
+   * booking card handles sign-in and booking state honestly — no fake booking
+   * is created here.
    */
   bookingHref?: string;
 }

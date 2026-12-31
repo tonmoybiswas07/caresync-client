@@ -32,7 +32,8 @@ export interface LoginFormProps {
   /**
    * Untrusted `next` query value from the login URL. It is validated by
    * `getPostLoginDestination`: only a safe workspace path owned by the signed-in
-   * user's backend role is used; otherwise the role dashboard is used.
+   * user's backend role (or a safe doctor profile path for patients) is used;
+   * otherwise the role dashboard is used.
    */
   returnTo?: string | null;
 }
@@ -72,9 +73,10 @@ function getLoginErrorTitle(error: AuthErrorState): string {
  * 2. `useAuth().login()` calls `POST /auth/login`, stores the access token in
  *    memory and updates the provider with the safe user returned by the API.
  * 3. On success the backend-provided user's role selects the workspace route.
- *    A safe `next` path is honored only when it belongs to that same role's
- *    workspace; otherwise the role's dashboard home is used. The form never
- *    reads a role from user input or the URL.
+ *    A safe `next` path is honored when it belongs to that same role's
+ *    workspace (patients may also return to a safe doctor profile path);
+ *    otherwise the role's dashboard home is used. The form never reads a role
+ *    from user input or the URL.
  * 4. Failures surface safe copy from the provider (`error`) and, for backend
  *    validation responses, field-level messages on the matching inputs. The
  *    same safe copy is announced through Sonner.

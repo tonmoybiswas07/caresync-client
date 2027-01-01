@@ -28,6 +28,34 @@ export const DOCTOR_VERIFICATION_STATUSES = ["pending", "approved", "rejected"] 
 export type DoctorVerificationStatus = (typeof DOCTOR_VERIFICATION_STATUSES)[number];
 
 /**
+ * Request body accepted by `POST /api/v1/appointments`
+ * (`validateBookAppointmentInput` in `appointment.validation.ts`).
+ *
+ * Only these keys are allowed; every other key is rejected with
+ * `FIELD_NOT_ALLOWED`. Patient identity, doctor, clinic, date/time and fee are
+ * derived server-side from the bearer token and the reserved slot.
+ */
+export interface BookAppointmentRequest {
+  /** Slot ObjectId (24 hex characters). */
+  slotId: string;
+  /**
+   * Optional; when sent it must equal the slot's own consultation mode
+   * (`SLOT_MODE_MISMATCH` otherwise). The booking UI omits it so the backend
+   * uses the slot's mode.
+   */
+  consultationMode?: AppointmentConsultationMode;
+  /** Optional, trimmed; max 1000 characters. Blank is treated as `null`. */
+  reasonForVisit?: string;
+  /** Optional, trimmed; max 2000 characters. Blank is treated as `null`. */
+  symptoms?: string;
+}
+
+/** `data` payload of `POST /api/v1/appointments` (HTTP 201). */
+export interface BookAppointmentResponse {
+  appointment: AppointmentRecord;
+}
+
+/**
  * Raw appointment record returned by the CareSync API
  * (`SafeAppointment` in `server/src/modules/appointment/appointment.service.ts`).
  *

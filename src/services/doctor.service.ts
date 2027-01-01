@@ -253,3 +253,81 @@ export async function listPublicDoctorSlots(
 
   return { slots: response.data.slots, meta: response.meta };
 }
+
+/**
+ * Safety cap for a paginated public slot sweep (20 pages × 50 slots = 1,000
+ * slots). Keeps a doctor with an unusually large schedule from triggering an
+ * unbounded number of requests.
+ */
+export const PUBLIC_SLOT_SWEEP_MAX_PAGES = 20;
+
+export interface AllPublicDoctorSlotsResult {
+  /** Deduplicated slots across every fetched page, in backend order. */
+  slots: PublicDoctorSlot[];
+  /** Total reported by the backend (`meta.total`) for this query. */
+  total: number;
+  /**
+   * True only when every page was fetched (within the page cap), `meta.total`
+   * stayed consistent across pages, and the deduplicated count matches it.
+   */
+  complete: boolean;
+}
+
+/**
+ * Loads every page of `GET /api/v1/doctors/:doctorId/slots` for an optional
+ * exact UTC date (`YYYY-MM-DD`).
+ *
+ * The backend paginates at a maximum of 50 slots per page and has no separate
+ * "available dates" endpoint, so the booking flow sweeps the pages to derive
+ * real availability for the date picker. Pass `date` to fetch only that UTC
+ * calendar day. Uses the shared public client (`skipAuth: true`).
+ */
+export async function fetchAllPublicDoctorSlots(
+  doctorId: string,
+  params: { date?: string } = {},
+  signal?: AbortSignal,
+): Promise<AllPublicDoctorSlotsResult> {
+  const first = await listPublicDoctorSlots(
+    doctorId,
+    { page: 1, limit: DOCTOR_SLOT_LIMITS.maxLimit, date: params.date },
+    signal,
+  );
+
+  const total = first.meta.total;
+  const totalPages = Math.max(1, first.meta.totalPages);
+  const pagesToFetch = Math.min(totalPages, PUBLIC_SLOT_SWEEP_MAX_PAGES);
+  const records: PublicDoctorSlot[] = [...first.slots];
+  let totalsAreConsistent = true;
+  let fetchedPages = 1;
+
+  for (let page = 2; page <= pagesToFetch; page += 1) {
+    signal?.throwIfAborted();
+
+    const next = await listPublicDoctorSlots(
+      doctorId,
+      { page, limit: DOCTOR_SLOT_LIMITS.maxLimit, date: params.date },
+      signal,
+    );
+    if (next.meta.total !== total) {
+      totalsAreConsistent = false;
+    }
+    records.push(...next.slots);
+    fetchedPages = page;
+  }
+
+  // Deduplicate by slot id in case a slot moves between pages mid-sweep.
+  const byId = new Map<string, PublicDoctorSlot>();
+  for (const slot of records) {
+    if (!byId.has(slot.id)) {
+      byId.set(slot.id, slot);
+    }
+  }
+  const slots = [...byId.values()];
+  const reachedLastPage = fetchedPages >= totalPages;
+
+  return {
+    slots,
+    total,
+    complete: reachedLastPage && totalsAreConsistent && slots.length === total,
+  };
+}

@@ -1,9 +1,11 @@
 import { apiRequest } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/errors";
 import type { PaginationMeta } from "@/types/api";
 import {
   APPOINTMENT_STATUSES,
   type AppointmentRecord,
   type AppointmentStatus,
+  type BookAppointmentRequest,
 } from "@/types/appointment";
 
 const APPOINTMENTS_BASE_PATH = "/appointments";
@@ -82,6 +84,63 @@ export async function listMyAppointments(
     appointments: response.data.appointments,
     meta: response.meta,
   };
+}
+
+/**
+ * `POST /api/v1/appointments` — books one published slot for the authenticated
+ * patient.
+ *
+ * - Sent through the shared API client with the bearer token attached (never
+ *   `skipAuth`), so a `401` clears the session and triggers the session-expired
+ *   flow. The backend takes the patient from the verified token.
+ * - The request body is rebuilt from an allow-list: only `slotId` and optional
+ *   non-empty `reasonForVisit` / `symptoms` (and a valid `consultationMode` if
+ *   ever supplied). Identity, doctor, date/time and fee are never sent.
+ * - Resolves with the backend-created `AppointmentRecord` only when the API
+ *   confirms creation (HTTP 201 with `data.appointment`). Every failure
+ *   (validation, 409 slot conflict, network, server) throws a normalized
+ *   `ApiError`.
+ */
+export async function bookAppointment(
+  payload: BookAppointmentRequest,
+  signal?: AbortSignal,
+): Promise<AppointmentRecord> {
+  const body: BookAppointmentRequest = { slotId: payload.slotId };
+
+  if (payload.consultationMode === "online" || payload.consultationMode === "in_person") {
+    body.consultationMode = payload.consultationMode;
+  }
+
+  const reasonForVisit = payload.reasonForVisit?.trim();
+  if (reasonForVisit) {
+    body.reasonForVisit = reasonForVisit;
+  }
+
+  const symptoms = payload.symptoms?.trim();
+  if (symptoms) {
+    body.symptoms = symptoms;
+  }
+
+  const response = await apiRequest<{ appointment: AppointmentRecord }>({
+    method: "POST",
+    url: APPOINTMENTS_BASE_PATH,
+    data: body,
+    signal,
+  });
+
+  const appointment = response.data?.appointment;
+  if (!appointment || typeof appointment.id !== "string" || appointment.id.length === 0) {
+    // A 2xx envelope without a created appointment is not proof of booking.
+    throw new ApiError({
+      message:
+        "CareSync returned an unexpected booking response. Check My Appointments before trying again.",
+      code: "INVALID_BOOKING_RESPONSE",
+      kind: "server",
+      isRetryable: true,
+    });
+  }
+
+  return appointment;
 }
 
 export interface AllMyAppointmentsResult {

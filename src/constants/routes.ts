@@ -11,12 +11,13 @@
  *
  * Implemented pages are `/`, `/doctors`, `/doctors/[id]`, `/design-system`
  * (development), `/login`, `/register`, `/unauthorized`, the patient dashboard
- * (`/patient/dashboard`), and the operator/admin workspace roots (`/operator`,
- * `/admin`). `/patient` redirects to `/patient/dashboard` via `next.config.ts`;
- * the `/operator/dashboard` and `/admin/dashboard` paths redirect to the
- * operator and admin roots. Other workspace paths are defined future
- * destinations. They are centralised here so navigation, breadcrumbs and
- * redirects never duplicate string literals.
+ * (`/patient/dashboard`), the patient appointment booking page
+ * (`/patient/book-appointment/[doctorId]`), and the operator/admin workspace
+ * roots (`/operator`, `/admin`). `/patient` redirects to `/patient/dashboard`
+ * via `next.config.ts`; the `/operator/dashboard` and `/admin/dashboard` paths
+ * redirect to the operator and admin roots. Other workspace paths are defined
+ * future destinations. They are centralised here so navigation, breadcrumbs
+ * and redirects never duplicate string literals.
  */
 export const ROUTES = {
   home: "/",
@@ -33,6 +34,12 @@ export const ROUTES = {
     home: "/patient/dashboard",
     /** Legacy workspace root; redirects to `home`. */
     root: "/patient",
+    /**
+     * Patient appointment booking flow for one doctor
+     * (`/patient/book-appointment/<doctorId>`).
+     */
+    bookAppointment: (doctorId: string) =>
+      `/patient/book-appointment/${encodeURIComponent(doctorId)}`,
     appointments: "/patient/appointments",
     prescriptions: "/patient/prescriptions",
     notifications: "/patient/notifications",

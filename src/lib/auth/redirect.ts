@@ -57,8 +57,8 @@ function parseSafeRelativeUrl(raw: string | null | undefined): URL | null {
  */
 export function getWorkspaceRoleForPath(pathname: string): UserRole | null {
   for (const role of USER_ROLES) {
-    const homePath = ROLE_META[role].homePath;
-    if (pathname === homePath || pathname.startsWith(`${homePath}/`)) {
+    const workspaceRoot = ROLE_META[role].workspaceRoot;
+    if (pathname === workspaceRoot || pathname.startsWith(`${workspaceRoot}/`)) {
       return role;
     }
   }

@@ -14,13 +14,15 @@ const nextConfig: NextConfig = {
     },
   },
   /**
-   * Suggested `/…/dashboard` URLs redirect to the canonical workspace roots
-   * (`/patient`, `/operator`, `/admin`) used by `ROLE_META[*].homePath` and the
-   * dashboard navigation. The roots themselves are protected by `RoleGuard`.
+   * The patient workspace root (`/patient`) redirects to the implemented
+   * patient dashboard (`/patient/dashboard`). The operator and admin
+   * `/…/dashboard` aliases redirect to their canonical roots (`/operator`,
+   * `/admin`) used by `ROLE_META[*].homePath` and the dashboard navigation.
+   * Every destination is protected by `RoleGuard`.
    */
   async redirects() {
     return [
-      { source: "/patient/dashboard", destination: "/patient", permanent: false },
+      { source: "/patient", destination: "/patient/dashboard", permanent: false },
       { source: "/operator/dashboard", destination: "/operator", permanent: false },
       { source: "/admin/dashboard", destination: "/admin", permanent: false },
     ];

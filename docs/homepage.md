@@ -94,7 +94,7 @@ A teal-to-blue gradient panel (`primary-strong` → `secondary-strong`, white te
 - Brand column: `Logo` and a short description ("Next-gen telehealth and specialist care booking platform. Find doctors, explore specialties, and book appointments in one place.").
 - **Quick links:** Home (`/`), How It Works (`/#how-it-works`), Specialties (`/#specialties`), Find Doctors (`/doctors`).
 - **Doctor discovery:** Find Doctors (`/doctors`), Browse Specialties (`/#specialties`), Featured Doctors (`/#featured-doctors`), How It Works (`/#how-it-works`).
-- **Account:** Login (`/login`), Create Patient Account (`/register`), Patient Dashboard (`/patient`).
+- **Account:** Login (`/login`), Create Patient Account (`/register`), Patient Dashboard (`/patient/dashboard`; `ROUTES.patient.home`, moved from `/patient` in Part 05A — `/patient` now 307-redirects there).
 - Bottom bar: "© {year} CareSync. All rights reserved." — the year comes from the cached async `getCopyrightYear()` (`"use cache"`), so no current year is frozen into the static shell at build time — plus the tagline "Specialist care, kept in sync."
 - No invented contact details, email addresses, phone numbers, addresses, or social media links. Workspace roots only — no links to unimplemented child routes.
 

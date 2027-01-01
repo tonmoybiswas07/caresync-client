@@ -13,6 +13,8 @@ export interface RoleMeta {
   description: string;
   /** Landing route for this role's workspace. */
   homePath: string;
+  /** Path prefix that identifies this role's workspace (e.g. `/patient`). */
+  workspaceRoot: string;
 }
 
 /**
@@ -27,6 +29,7 @@ export const ROLE_META: Record<UserRole, RoleMeta> = {
     description:
       "Find verified specialists, book available consultation slots, and keep appointments, prescriptions, and reviews in one place.",
     homePath: ROUTES.patient.home,
+    workspaceRoot: ROUTES.patient.root,
   },
   operator: {
     label: "Operator / Doctor",
@@ -34,6 +37,7 @@ export const ROLE_META: Record<UserRole, RoleMeta> = {
     description:
       "Maintain a doctor profile, publish availability, manage booked appointments, and issue prescriptions for patients.",
     homePath: ROUTES.operator.home,
+    workspaceRoot: ROUTES.operator.home,
   },
   admin: {
     label: "Administrator",
@@ -41,6 +45,7 @@ export const ROLE_META: Record<UserRole, RoleMeta> = {
     description:
       "Review doctor verification requests, manage users and operators, and oversee departments, clinics, and platform activity.",
     homePath: ROUTES.admin.home,
+    workspaceRoot: ROUTES.admin.home,
   },
 };
 

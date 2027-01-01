@@ -4,6 +4,7 @@ import { ArrowLeft, Menu, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { LogoutButton } from "@/components/auth/logout-button";
 import { Logo } from "@/components/shared/logo";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,6 +38,7 @@ export function MobileDashboardNavigation({
   const [open, setOpen] = useState(false);
   const meta = ROLE_META[role];
   const items = DASHBOARD_NAVIGATION[role];
+  const showLogout = role === "patient";
 
   const close = () => setOpen(false);
 
@@ -72,8 +74,29 @@ export function MobileDashboardNavigation({
           </p>
           <ul className="flex flex-col gap-1">
             {items.map((item) => {
-              const active = isNavItemActive(pathname, item);
+              const active = !item.comingSoon && isNavItemActive(pathname, item);
               const Icon = item.icon;
+
+              if (item.comingSoon) {
+                return (
+                  <li key={item.href}>
+                    <div
+                      aria-disabled="true"
+                      title="Coming soon"
+                      className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground/80"
+                    >
+                      <Icon
+                        className="size-4.5 shrink-0 text-muted-foreground/70"
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
+                        Soon
+                      </span>
+                    </div>
+                  </li>
+                );
+              }
 
               return (
                 <li key={item.href}>
@@ -103,6 +126,16 @@ export function MobileDashboardNavigation({
                 </li>
               );
             })}
+            {showLogout ? (
+              <li className="mt-2 border-t border-border pt-2">
+                <LogoutButton
+                  variant="ghost"
+                  size="sm"
+                  label="Logout"
+                  className="h-10 w-full justify-start gap-3 rounded-lg px-3 text-sm font-medium text-foreground hover:bg-muted"
+                />
+              </li>
+            ) : null}
           </ul>
         </nav>
 

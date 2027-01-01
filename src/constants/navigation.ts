@@ -33,6 +33,8 @@ export interface NavItem {
    */
   hash?: string;
   description?: string;
+  /** True for a feature whose page does not exist yet; rendered disabled. */
+  comingSoon?: boolean;
 }
 
 export interface FooterLink {
@@ -90,7 +92,8 @@ export const AUTH_NAV_ITEMS = [
  *
  * Booking requires a patient account, so guests are sent to the working
  * registration page. Signed-in visitors are sent to the doctor directory
- * (`/doctors`), where a doctor can be chosen once the listing route ships.
+ * (`/doctors`) to choose a verified specialist; doctor profiles explain the
+ * current booking status honestly.
  */
 export const BOOK_APPOINTMENT_NAV = {
   label: "Book Appointment",
@@ -129,10 +132,24 @@ export const DASHBOARD_NAVIGATION: Record<UserRole, readonly NavItem[]> = {
   patient: [
     { label: "Dashboard", href: ROUTES.patient.home, icon: LayoutDashboard, exact: true },
     { label: "Find Doctors", href: ROUTES.doctors, icon: Stethoscope },
-    { label: "Appointments", href: ROUTES.patient.appointments, icon: CalendarCheck },
-    { label: "Prescriptions", href: ROUTES.patient.prescriptions, icon: Pill },
-    { label: "Notifications", href: ROUTES.patient.notifications, icon: Bell },
-    { label: "Profile", href: ROUTES.patient.profile, icon: UserRound },
+    {
+      label: "My Appointments",
+      href: ROUTES.patient.appointments,
+      icon: CalendarCheck,
+      comingSoon: true,
+    },
+    {
+      label: "My Profile",
+      href: ROUTES.patient.profile,
+      icon: UserRound,
+      comingSoon: true,
+    },
+    {
+      label: "Payments",
+      href: ROUTES.patient.payments,
+      icon: CreditCard,
+      comingSoon: true,
+    },
   ],
   operator: [
     { label: "Dashboard", href: ROUTES.operator.home, icon: LayoutDashboard, exact: true },

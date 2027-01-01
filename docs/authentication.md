@@ -102,7 +102,7 @@ The client therefore **does not implement a refresh function** and does not send
 | `src/app/unauthorized/page.tsx` + `_components/unauthorized-panel.tsx` | Standalone `/unauthorized` access-denied page (noindex) with CareSync branding, role-aware explanation, "Back to dashboard", and "Go home". |
 | `src/components/dashboard/dashboard-account.tsx` | Client account summary in the dashboard header; reads the real `useAuth()` user and renders `LogoutButton`. |
 | `src/app/(patient)/layout.tsx`, `(operator)/layout.tsx`, `(admin)/layout.tsx` | Wrap `DashboardLayout` in `RoleGuard` with the single allowed role (`patient`, `operator`, `admin`). |
-| `next.config.ts`                        | 307 redirects from suggested `/patient/dashboard`, `/operator/dashboard`, `/admin/dashboard` to the canonical workspace roots. |
+| `next.config.ts`                        | 307 redirects: `/patient` → `/patient/dashboard` (since Part 05A; see [`patient-dashboard.md`](patient-dashboard.md)), and `/operator/dashboard` → `/operator`, `/admin/dashboard` → `/admin`. |
 | `src/lib/api/client.ts`                 | Shared Axios instance; attaches bearer token; clears it once on `401`.                                  |
 | `src/schemas/auth.ts`                   | Zod form schemas mirroring backend validation (used by the login and registration forms).              |
 | `src/app/(auth)/layout.tsx`             | Branded auth layout: logo header, centered content, trust footer.                                       |
@@ -268,12 +268,13 @@ After login, the destination is resolved by `getPostLoginDestination(user.role, 
 
 | Backend role | Default destination | Route constant |
 | ------------ | ------------------- | -------------- |
-| `patient` | `/patient` | `ROUTES.patient.home` |
+| `patient` | `/patient/dashboard` | `ROUTES.patient.home` |
 | `operator` | `/operator` | `ROUTES.operator.home` |
 | `admin` | `/admin` | `ROUTES.admin.home` |
 
 - A safe `next` path is honored **only** when it belongs to the same role's workspace (for example `/patient/appointments?tab=upcoming` for a patient). A path belonging to another role (such as `/admin` for a patient), an auth page, `/unauthorized`, or any external/unsafe value falls back to the role's dashboard home. An unknown runtime role goes to `/unauthorized`.
-- **Routing decision:** the workspace roots `/patient`, `/operator`, and `/admin` remain the canonical dashboard homes (`ROLE_META[*].homePath`, `ROUTES.*.home`, `DASHBOARD_NAVIGATION`). The suggested `/patient/dashboard`, `/operator/dashboard`, and `/admin/dashboard` URLs are supported as **307 redirect aliases** configured in `next.config.ts`, which redirect to the canonical roots before the route guard runs. Page-level redirect files were tried first and abandoned because a prerendered redirect page returned HTTP 200 with an embedded client redirect rather than an HTTP 307.
+- **Routing decision:** the canonical dashboard homes are `/patient/dashboard` (implemented in Part 05A), `/operator`, and `/admin` (`ROLE_META[*].homePath`, `ROUTES.*.home`, `DASHBOARD_NAVIGATION`). `next.config.ts` serves **307 redirects**: `/patient` → `/patient/dashboard`, and the suggested `/operator/dashboard` / `/admin/dashboard` URLs → `/operator` / `/admin`, before the route guard runs. Page-level redirect files were tried first and abandoned because a prerendered redirect page returned HTTP 200 with an embedded client redirect rather than an HTTP 307.
+- **Workspace detection:** `RoleMeta.workspaceRoot` (`/patient`, `/operator`, `/admin`) is what `getWorkspaceRoleForPath` matches, so `/patient/dashboard` and other `/patient/...` paths remain patient-workspace paths even though `ROUTES.patient.home` is `/patient/dashboard`.
 
 The redirect uses `router.replace`, so the login page is not left in browser history. Role-based route guards are implemented for all three workspaces (Section 8); the API still enforces authorization on every protected endpoint.
 
@@ -355,25 +356,30 @@ Because the response contains no token, registration **does not** sign the patie
 
 Verified against the running API and production build in headless Chrome: empty submit, invalid email, weak password, password/confirm mismatch, both show/hide toggles, duplicate email (`409`) with field focus and "Sign in instead", successful registration → `/login?registered=1` → login → `/patient`, the already-signed-in guard and sign-out, an offline network failure, and intercepted `500`, `429`, and `400` field-error responses. `npx tsc --noEmit`, ESLint, and `npm run build` pass.
 
+> **Part 05A update:** the post-login patient destination is now `/patient/dashboard` (the `/patient` URL still resolves there through a 307 redirect). The historical `/patient` paths in this registration verification record refer to that same patient workspace.
+
 ---
 
 ## 8. Protected routes and role-based access control (Part 03D)
 
 > **Security boundary:** these guards are a navigation and UX layer. The CareSync API remains the authorization boundary — `authenticate` verifies the bearer JWT and account status on every protected request, and `authorize(...roles)` rejects disallowed roles. Hiding or redirecting a client route never grants access to data.
 
+> **Part 05A note:** this section records the Part 03D guard implementation and verification. Since Part 05A the implemented patient page lives at `/patient/dashboard` (with `/patient` returning a 307 redirect there); the route map and matrix below reflect that current state, while the historical Part 03D verification bullets in 8.8 still mention `/patient` as it was before the dashboard existed.
+
 ### 8.1 Route map
 
 | URL | Protection | Allowed role(s) | Guest behavior | Wrong-role behavior |
 | --- | --- | --- | --- | --- |
-| `/patient` | `RoleGuard allowedRoles={["patient"]}` in `(patient)/layout.tsx` | `patient` | `/login?next=%2Fpatient` | `/unauthorized` |
+| `/patient/dashboard` | `RoleGuard allowedRoles={["patient"]}` in `(patient)/layout.tsx` | `patient` | `/login?next=%2Fpatient%2Fdashboard` | `/unauthorized` |
+| `/patient` | `next.config.ts` redirect | — | 307 to `/patient/dashboard`, then the row above | Same as `/patient/dashboard` |
 | `/operator` | `RoleGuard allowedRoles={["operator"]}` in `(operator)/layout.tsx` | `operator` | `/login?next=%2Foperator` | `/unauthorized` |
 | `/admin` | `RoleGuard allowedRoles={["admin"]}` in `(admin)/layout.tsx` | `admin` | `/login?next=%2Fadmin` | `/unauthorized` |
-| `/patient/dashboard`, `/operator/dashboard`, `/admin/dashboard` | `next.config.ts` redirect aliases | — | 307 to `/patient`, `/operator`, `/admin`, then the guard applies | Same as the canonical root |
+| `/operator/dashboard`, `/admin/dashboard` | `next.config.ts` redirect aliases | — | 307 to `/operator`, `/admin`, then the guard applies | Same as the canonical root |
 | `/unauthorized` | None (standalone) | Public | Access-denied page | Access-denied page |
 | `/login`, `/register` | None (auth pages) | Public | Auth forms | Signed-in visitors are redirected to their own workspace (or a safe `next`) |
 | `/`, `/design-system` (dev), 404 | None (public) | Public | Public pages | Public pages |
 
-Only the workspace roots exist today. The suggested child routes — `/patient/appointments`, `/patient/profile`, `/operator/appointments`, `/admin/users`, and every other path listed only in `ROUTES` — are **not implemented**. They return the styled 404 and are not protected by a layout guard yet. Creating them in a feature stage will automatically place them under the matching guarded layout (for example, a page at `src/app/(patient)/patient/appointments/page.tsx` inherits `(patient)/layout.tsx`). Because `/patient/appointments` currently resolves to a 404 outside the guarded layout, a `next=/patient/appointments` return path is accepted by `getSafeReturnPath` (the path is inside the patient workspace), and after patient login it lands on that 404 until the page exists.
+The implemented pages are `/patient/dashboard` (Part 05A), `/operator`, and `/admin`. The remaining routes — `/patient/appointments`, `/patient/profile`, `/patient/payments`, `/operator/appointments`, `/admin/users`, and every other path listed only in `ROUTES` — are **not implemented**. They return the styled 404 and are not protected by a layout guard yet. Creating them in a feature stage will automatically place them under the matching guarded layout (for example, a page at `src/app/(patient)/patient/appointments/page.tsx` inherits `(patient)/layout.tsx`). The patient dashboard does not link to these paths: the matching sidebar and quick-action items are rendered as disabled "Coming soon" controls (see [`patient-dashboard.md`](patient-dashboard.md)). Because `/patient/appointments` currently resolves to a 404 outside the guarded layout, a `next=/patient/appointments` return path is accepted by `getSafeReturnPath` (the path is inside the patient workspace), and after patient login it lands on that 404 until the page exists.
 
 ### 8.2 Guard architecture
 
@@ -399,8 +405,8 @@ Only the workspace roots exist today. The suggested child routes — `/patient/a
 
 | Signed-in role | Patient workspace | Operator workspace | Admin workspace | Default destination | `/unauthorized` "Back to dashboard" |
 | --- | --- | --- | --- | --- | --- |
-| Guest (no session) | `/login?next=%2Fpatient` | `/login?next=%2Foperator` | `/login?next=%2Fadmin` | `/login` after sign-in | `/login` |
-| `patient` | Allowed (`/patient`) | `/unauthorized` | `/unauthorized` | `/patient` | `/patient` |
+| Guest (no session) | `/login?next=%2Fpatient%2Fdashboard` | `/login?next=%2Foperator` | `/login?next=%2Fadmin` | `/login` after sign-in | `/login` |
+| `patient` | Allowed (`/patient/dashboard`) | `/unauthorized` | `/unauthorized` | `/patient/dashboard` | `/patient/dashboard` |
 | `operator` | `/unauthorized` | Allowed (`/operator`) | `/unauthorized` | `/operator` | `/operator` |
 | `admin` | `/unauthorized` | `/unauthorized` | Allowed (`/admin`) | `/admin` | `/admin` |
 | Unknown runtime role | `/unauthorized` | `/unauthorized` | `/unauthorized` | `/unauthorized` | `/login` |
@@ -413,7 +419,7 @@ The backend applies the same model to its endpoints: a valid token for the wrong
 
 | Function | Purpose |
 | --- | --- |
-| `getWorkspaceRoleForPath(pathname)` | Returns `patient`, `operator`, or `admin` when the path equals or is nested under that workspace root; otherwise `null`. |
+| `getWorkspaceRoleForPath(pathname)` | Returns `patient`, `operator`, or `admin` when the path equals or is nested under that role's `RoleMeta.workspaceRoot` (`/patient`, `/operator`, `/admin`); otherwise `null`. |
 | `getSafeReturnPath(raw)` | Validates an untrusted `next` value and returns an app-relative workspace URL (pathname + search + hash), or `null`. |
 | `getPostLoginDestination(role, requestedPath)` | Post-login destination: a safe path owned by the signed-in user's workspace, otherwise `ROLE_META[role].homePath`; unknown role → `/unauthorized`. |
 | `buildLoginHref(returnTo)` | `/login?next=<encoded>` when `returnTo` is safe, otherwise plain `/login`. |
@@ -427,14 +433,14 @@ The backend applies the same model to its endpoints: a valid token for the wrong
 4. parses with a placeholder origin and resolves to that same origin (rejecting protocol-relative or malformed URLs);
 5. has a pathname inside `/patient`, `/operator`, or `/admin` — which excludes `/login`, `/register`, `/unauthorized`, `/api/...`, the public pages, and cross-role paths.
 
-`buildLoginHref` applies the same validation, so a protected page can never produce an open redirect or a loop back to an auth page. `getPostLoginDestination` additionally requires the path's workspace role to equal the authenticated user's role, so a patient who follows a link with `next=/admin` still lands on `/patient`.
+`buildLoginHref` applies the same validation, so a protected page can never produce an open redirect or a loop back to an auth page. `getPostLoginDestination` additionally requires the path's workspace role to equal the authenticated user's role, so a patient who follows a link with `next=/admin` still lands on `/patient/dashboard`.
 
 Redirect behavior summary:
 
 | Trigger | Destination |
 | --- | --- |
 | Guest opens a protected workspace URL | `router.replace("/login?next=<encoded safe path+query>")`; direct `/patient?tab=care` becomes `/login?next=%2Fpatient%3Ftab%3Dcare` |
-| Guest opens `/…/dashboard` alias | 307 to canonical root, then the row above |
+| Guest opens `/patient` or the `/operator/dashboard`, `/admin/dashboard` aliases | 307 to `/patient/dashboard`, `/operator`, or `/admin`, then the row above |
 | Login succeeds | Safe same-role `next`, else the role's dashboard home |
 | Signed-in user opens `/login` with safe same-role `next` | That same-role path (e.g. `/patient?tab=care`) |
 | Signed-in user opens `/login` with unsafe or cross-role `next` | Role dashboard home (never an external URL, auth page, `/unauthorized`, or another role's workspace) |
@@ -489,6 +495,8 @@ Session-expired handling is implemented in `AppProviders` (toast + return-aware 
 
 ### 8.8 Verification (Part 03D)
 
+> **Historical record:** the checks below were run when `/patient` was the patient workspace placeholder. Part 05A moved the patient home to `/patient/dashboard` and added the `/patient` → `/patient/dashboard` 307 redirect; the Part 05A guard verification (guest, patient, operator, admin, session expiry, logout, `/patient` redirect chain) is recorded in [`patient-dashboard.md`](patient-dashboard.md) Section 8.
+
 Environment: production build (`npm run build` + `npm run start`), Express API on `:5001` using the isolated `caresync_part03b_verify` database, and a seeded active `patient`, `operator`, and `admin` account (removed after testing). Headless Chrome was driven over the DevTools Protocol against the real backend; no route mocks were used.
 
 Checks passed (`75/75` automated assertions plus a separate new-tab check):
@@ -506,7 +514,7 @@ Checks passed (`75/75` automated assertions plus a separate new-tab check):
 - New tab: while a patient tab is signed in, visiting `/patient` in a second tab redirects to `/login?next=%2Fpatient`, shows the login form, and sees no protected content; storage and cookies remain empty and the first tab stays signed in.
 - `/unauthorized`: Access denied heading, guest explanation, CareSync branding, guest "Back to dashboard" → `/login`, "Go home" → `/`, and no horizontal overflow at 390px or 1280px.
 
-Static checks run on the final code: `npx tsc --noEmit`, `npm run lint` (ESLint), and `npm run build` (Next.js 16 production build). All pass. Route output: `/`, `/_not-found`, `/admin`, `/design-system`, `/icon.svg`, `/login`, `/operator`, `/patient`, `/register`, `/unauthorized`.
+Static checks run on the final code: `npx tsc --noEmit`, `npm run lint` (ESLint), and `npm run build` (Next.js 16 production build). All pass. Route output at the time: `/`, `/_not-found`, `/admin`, `/design-system`, `/icon.svg`, `/login`, `/operator`, `/patient`, `/register`, `/unauthorized`. (Since Part 05A the build output lists `○ /patient/dashboard` instead of `/patient`, which is now a `next.config.ts` 307 redirect.)
 
 **Known limitations / not implemented in Part 03D**
 
@@ -565,4 +573,4 @@ No backend files were changed in this task.
 
 ## 12. Next step
 
-Dashboard feature stages, starting with the pages referenced by the existing role navigation (for example `/patient/appointments`, `/patient/profile`, `/operator/appointments`, `/admin/users`). New pages placed under the `(patient)`, `(operator)`, or `(admin)` route groups automatically inherit the matching `RoleGuard` layout; any new API endpoint they call must also enforce `authenticate` and `authorize(...roles)` on the server. Password reset and email verification remain deferred until the backend exposes endpoints for them. The current login, registration, guard, and logout flows require no backend changes.
+Remaining dashboard feature stages, starting with the pages referenced by the existing role navigation (for example `/patient/appointments`, `/patient/profile`, `/patient/payments`, `/operator/appointments`, `/admin/users`). The patient dashboard was added in Part 05A at `/patient/dashboard` ([`patient-dashboard.md`](patient-dashboard.md)). New pages placed under the `(patient)`, `(operator)`, or `(admin)` route groups automatically inherit the matching `RoleGuard` layout; any new API endpoint they call must also enforce `authenticate` and `authorize(...roles)` on the server. Password reset and email verification remain deferred until the backend exposes endpoints for them. The current login, registration, guard, and logout flows require no backend changes.

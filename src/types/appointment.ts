@@ -28,6 +28,39 @@ export const DOCTOR_VERIFICATION_STATUSES = ["pending", "approved", "rejected"] 
 export type DoctorVerificationStatus = (typeof DOCTOR_VERIFICATION_STATUSES)[number];
 
 /**
+ * Raw appointment record returned by the CareSync API
+ * (`SafeAppointment` in `server/src/modules/appointment/appointment.service.ts`).
+ *
+ * Dates (`appointmentDate`, `completedAt`, `createdAt`, `updatedAt`) are
+ * serialized as ISO strings. `doctorId` references a `doctorProfiles` document
+ * and `clinicId` references a `clinics` document (or is `null`).
+ */
+export interface AppointmentRecord {
+  id: string;
+  patientId: string;
+  doctorId: string;
+  clinicId: string | null;
+  slotId: string;
+  /** Appointment date normalized to UTC midnight by the backend. */
+  appointmentDate: string;
+  /** Start time in 24-hour `HH:MM` format. */
+  startTime: string;
+  /** End time in 24-hour `HH:MM` format. */
+  endTime: string;
+  consultationMode: AppointmentConsultationMode;
+  consultationFee: number;
+  reasonForVisit: string | null;
+  symptoms: string | null;
+  status: AppointmentStatus;
+  paymentStatus: AppointmentPaymentStatus;
+  cancellationReason: string | null;
+  cancelledBy: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
  * Presentation-friendly appointment shape for `AppointmentCard`.
  * It mirrors the backend appointment fields but is intentionally decoupled
  * from the raw API document so components stay presentational.

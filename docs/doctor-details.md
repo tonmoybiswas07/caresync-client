@@ -97,14 +97,14 @@ Layout: CSS grid `lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)
 | Visitor state when **Book Appointment** is pressed | Behavior |
 | --- | --- |
 | Auth provider is still restoring an in-memory session (`status === "loading"`) | Button is disabled and labelled "Checking your session…" so a signed-in patient is never misclassified as a guest |
-| Guest / unauthenticated | `router.push(buildDoctorLoginHref("/doctors/<id>"))` → `/login?next=%2Fdoctors%2F<id>`. The `next` value is built and validated by `src/lib/auth/redirect.ts` (safe doctor-path check: exact `/doctors/<24-hex>` with no query/hash). After signing in, `getPostLoginDestination` returns the profile **only for patients**; operators/admins go to their own workspace instead |
-| Authenticated patient | No booking page exists yet, so the card does **not** link to a nonexistent route and does not create an appointment. It shows an inline notice in a persistent `role="status" aria-live="polite" aria-atomic="true"` region: "Online booking isn't available yet" with a safe link to `/patient/dashboard` ("Go to patient dashboard"; `ROUTES.patient.home`, updated in Part 05A from the old `/patient` root) |
-| Authenticated non-patient (operator/admin) | Inline warning notice "Patient account required", naming the signed-in role and linking to that role's portal (`/operator` or `/admin`); no appointment is created |
+| Guest / unauthenticated | `router.push(buildLoginHref(ROUTES.patient.bookAppointment(doctorId)))` → `/login?next=%2Fpatient%2Fbook-appointment%2F<id>` (validated by `src/lib/auth/redirect.ts`). After signing in, `getPostLoginDestination` returns patients to the booking page (and operators/admins to their own workspace) |
+| Authenticated patient | `router.push(ROUTES.patient.bookAppointment(doctorId))` → `/patient/book-appointment/<id>`, where a published slot is chosen and `POST /api/v1/appointments` is called only when the patient confirms (see [`docs/appointment-booking.md`](appointment-booking.md)) |
+| Authenticated non-patient (operator/admin) | Inline warning notice "Patient account required", naming the signed-in role and linking to that role's portal (`/operator` or `/admin`); no appointment is created and no navigation occurs |
 | Unknown runtime role | Same warning with fallback copy "a non-patient account" and no portal link |
 
-Notices are keyed to the current session (`status:user id:role`) so a stale notice disappears if the session changes. Pressing the button never sends an appointment request; no fake booking confirmation or modal exists.
+Notices are keyed to the current session (`status:user id:role`) so a stale notice disappears if the session changes. Pressing the button on the profile page never sends an appointment request; no fake booking confirmation or modal exists.
 
-**Booking dependency:** the full booking page (`POST /api/v1/appointments` with slot selection) is not implemented in the client. When it ships, authenticated patients should be routed to the agreed booking route carrying the selected doctor id (and slot id where relevant), while this page's guest/non-patient handling can stay unchanged. `client/docs/authentication.md` documents the existing login `next` contract; `server/docs/appointment-booking.md` documents the backend appointment endpoint that the booking page will call.
+**Booking flow (implemented in Part 05B):** the full booking page lives at `/patient/book-appointment/[doctorId]` and is documented in [`docs/appointment-booking.md`](appointment-booking.md), including its endpoints, slot selection, validation, error/conflict handling, confirmation and verification. `client/docs/authentication.md` documents the login `next` contract; `server/docs/appointment-booking.md` documents the backend appointment endpoint it calls.
 
 ---
 
@@ -165,6 +165,7 @@ Stale-response safety: both resources use `useAsyncResource` with `resetKey` set
 | `src/lib/doctor-details.ts` | `isValidDoctorId`, `groupAvailableSlotsByDay`, `summarizeAvailability` |
 | `src/services/doctor.service.ts` | Extended with `getPublicDoctorById` and `listPublicDoctorSlots` |
 | `docs/doctor-details.md` | This document |
+| `docs/appointment-booking.md` | Part 05B booking page documentation (linked from the booking card); `booking-card.tsx` was updated in Part 05B to route guests to login with the booking `next` and patients to the booking page |
 | `docs/doctors.md`, `docs/homepage.md`, `README.md`, root `README.md` | Updated to link to the implemented profile page and document the remaining booking dependency |
 
 Existing files reused without modification: `components/dashboard/breadcrumbs.tsx`, `components/feedback/error-state.tsx`, `components/feedback/empty-state.tsx`, `components/healthcare/doctor-avatar.tsx`, `components/healthcare/doctor-rating.tsx`, `components/healthcare/specialization-badge.tsx`, `components/healthcare/consultation-fee.tsx`, `components/shared/status-badge.tsx`, `hooks/use-async-resource.ts`, `providers/auth-provider.tsx`, `lib/auth/redirect.ts`, `lib/format.ts`, `constants/roles.ts`, `constants/routes.ts`, `constants/appointment.ts`.
@@ -185,11 +186,13 @@ Existing files reused without modification: `components/dashboard/breadcrumbs.ts
   - **Refresh:** reloading a profile URL re-fetches and renders the profile.
 - **Could not be tested against the real production database/API from this environment:** verification used a temporary mock implementing the verified API contracts; the real backend test suite covers the same endpoints. No E2E suite exists in the repository, so the browser harness was temporary and is not committed.
 
+> **Part 05B update:** the patient-booking behavior described in the Part 04C checks above has been superseded by the implemented booking flow. `BookingCard` now sends guests to `/login?next=%2Fpatient%2Fbook-appointment%2F<id>` and sends signed-in patients directly to `/patient/book-appointment/<id>` instead of showing a notice; non-patient handling is unchanged. Profile loading, availability display and non-patient behavior remain as documented here. The updated guest/patient navigation and the full booking flow are verified in [`docs/appointment-booking.md`](appointment-booking.md) Section 12.
+
 ---
 
 ## 11. Remaining dependencies
 
-- **Appointment booking page and flow:** not implemented. Patient Book Appointment intentionally shows an explanatory notice instead of navigating to a nonexistent route. The booking page should accept the doctor id (and selected slot id) and call the existing `POST /api/v1/appointments` endpoint, with slot selection and confirmation; it inherits the patient `RoleGuard` if placed under `(patient)`.
+- **Appointment booking page and flow:** implemented in Part 05B at `/patient/book-appointment/[doctorId]` under the patient `RoleGuard`; see [`docs/appointment-booking.md`](appointment-booking.md). Remaining booking-related gaps (no phone number on `User`, no `/patient/appointments` page, no payment processing, partial availability sweep cap) are listed in that document.
 - **Payments:** not part of this stage.
 - **More than 50 availability slots:** the public slots endpoint caps `limit` at 50, so the page shows the next 50 and a count of the remainder. Loading additional pages (page/date filter) is a future enhancement; the backend supports `page` and `date` parameters.
 - **Specialties:** doctor `specialization` is free text; there is no dedicated specialty details endpoint to link to from the profile.

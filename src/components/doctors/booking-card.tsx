@@ -17,7 +17,7 @@ import { ROLE_META, isUserRole } from "@/constants/roles";
 import { ROUTES } from "@/constants/routes";
 import { TYPOGRAPHY } from "@/constants/typography";
 import type { AsyncResourceStatus } from "@/hooks/use-async-resource";
-import { buildDoctorLoginHref } from "@/lib/auth/redirect";
+import { buildLoginHref } from "@/lib/auth/redirect";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -53,13 +53,18 @@ const noticeToneClasses: Record<BookingNoticeTone, string> = {
 /**
  * Booking sidebar card for the public doctor profile page.
  *
- * The button never creates an appointment, reserves a slot, or links to a
- * booking route that does not exist yet:
- * - Guests are sent to `/login?next=%2Fdoctors%2F<id>` (validated safe return
- *   path) so signing in as a patient brings them back to this profile.
- * - Signed-in patients and non-patient roles get an honest inline notice
- *   explaining that online booking is not enabled (or requires a patient
- *   account) and that no appointment has been created.
+ * The button only navigates — it never creates an appointment or reserves a
+ * slot on this page:
+ * - Guests are sent to `/login?next=%2Fpatient%2Fbook-appointment%2F<id>`
+ *   (validated safe return path) so signing in as a patient resumes the
+ *   booking flow for this doctor. Other roles ignore the patient return path
+ *   and land in their own workspace after signing in.
+ * - Signed-in patients are routed to the booking page for this doctor
+ *   (`/patient/book-appointment/<id>`), where a slot is chosen and
+ *   `POST /api/v1/appointments` is called on confirmation.
+ * - Signed-in non-patient roles get an honest inline warning that a patient
+ *   account is required, with a link to their own portal. No appointment is
+ *   created.
  * - While an in-memory session is being restored the button is disabled so a
  *   signed-in patient is never misclassified as a guest.
  */
@@ -88,20 +93,13 @@ export function BookingCard({
     }
 
     if (status !== "authenticated" || !user) {
-      router.push(buildDoctorLoginHref(`${ROUTES.doctors}/${doctorId}`));
+      router.push(buildLoginHref(ROUTES.patient.bookAppointment(doctorId)));
       return;
     }
 
     if (user.role === "patient") {
-      setNotice({
-        sessionKey,
-        tone: "info",
-        title: "Online booking isn't available yet",
-        message:
-          "Your patient account is ready, but online appointment booking hasn't been enabled on CareSync yet. No appointment has been created or reserved.",
-        actionHref: ROUTES.patient.home,
-        actionLabel: "Go to patient dashboard",
-      });
+      setNotice(null);
+      router.push(ROUTES.patient.bookAppointment(doctorId));
       return;
     }
 

@@ -17,7 +17,6 @@ export interface UpcomingAppointmentsProps {
   appointments: readonly PatientAppointmentView[];
   errorMessage: string | null;
   onRetry: () => void;
-  onViewDetails: (view: PatientAppointmentView) => void;
   className?: string;
 }
 
@@ -41,7 +40,6 @@ export function UpcomingAppointments({
   appointments,
   errorMessage,
   onRetry,
-  onViewDetails,
   className,
 }: UpcomingAppointmentsProps) {
   return (
@@ -107,16 +105,14 @@ export function UpcomingAppointments({
                   perspective="patient"
                   showId
                   actions={
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => onViewDetails(view)}
+                    <Link
+                      href={ROUTES.patient.appointmentDetails(view.appointment.id)}
+                      className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
                       aria-label={`View details for appointment with ${doctorLabel}`}
                     >
                       <Eye className="size-4" aria-hidden="true" />
                       View Details
-                    </Button>
+                    </Link>
                   }
                 />
               </li>

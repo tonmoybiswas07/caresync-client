@@ -95,7 +95,8 @@ function toTimestamp(value: string): number {
   return Number.isNaN(timestamp) ? 0 : timestamp;
 }
 
-function compareByDateTimeAscending(
+/** Chronological order shared by the dashboard and the My Appointments page. */
+export function comparePatientAppointmentViewsAscending(
   left: PatientAppointmentView,
   right: PatientAppointmentView,
 ): number {
@@ -202,7 +203,7 @@ export function buildPatientDashboardData(
 
   const upcoming = views
     .filter((view) => isUpcomingStatus(view.appointment.status))
-    .sort(compareByDateTimeAscending);
+    .sort(comparePatientAppointmentViewsAscending);
 
   const recent = [...views]
     .sort(compareByDateTimeDescending)

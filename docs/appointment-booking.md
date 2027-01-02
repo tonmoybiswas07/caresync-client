@@ -195,7 +195,7 @@ Steps as seen by the patient:
 - Doctor name/specialty/avatar and the appointment's real **date** (UTC), **time**, **consultation mode**, **consultation fee** and **clinic** (resolved from the doctor profile's clinics when `clinicId` matches).
 - Real **status** and **payment status** badges from `APPOINTMENT_STATUS_META` / `APPOINTMENT_PAYMENT_STATUS_META` (e.g. `Pending`, `Unpaid`). Nothing is assumed or upgraded; an unpaid appointment is never shown as paid.
 - Info note: "No payment was collected on this page. Your appointment's current payment status is **<payment status label>**."
-- **View My Appointments** → `/patient/dashboard` (`ROUTES.patient.home`) because no `/patient/appointments` page exists yet; the dashboard lists the patient's real appointments including this one.
+- **View My Appointments** → `/patient/appointments` (`ROUTES.patient.appointments`); the My Appointments page (implemented in Part 05C; see [`patient-appointments.md`](patient-appointments.md)) lists the patient's real upcoming and history appointments including this one. (In Part 05B this link pointed to `/patient/dashboard` because the appointments page did not exist yet.)
 - **Back to doctor profile** → `/doctors/<id>`.
 - No payment form, payment initiation, or payment redirect is implemented or simulated.
 
@@ -233,6 +233,8 @@ Accessibility:
 
 ## 12. Verification
 
+> **Part 05C update:** this section is the historical Part 05B verification record. After Part 05C, **View My Appointments** on the confirmation screen links to `/patient/appointments` (the page now exists; see [`patient-appointments.md`](patient-appointments.md)); the bullet below notes the Part 05B target where it was checked.
+
 ### Static checks (run in `client/`)
 
 - `npm run typecheck` (`next typegen && tsc --noEmit`) — clean.
@@ -252,7 +254,7 @@ Verified checks:
 - **Date + slot selection:** selecting `2027-01-03` issues a slots request containing `date=2027-01-03`, renders 3 slots with times/modes/clinic/fees; selecting 10:00 marks `aria-pressed="true"` + "Selected", updates summary Time/Mode/Clinic and fee to `BDT 850` (slot fee override), and enables Confirm; changing to `2027-01-05` loads 2 slots, clears selection, shows "Not selected" and disables Confirm again.
 - **Form and validation:** read-only patient inputs (name/email/"Not on file") are `readOnly` and have no `name`; only `reasonForVisit` and `symptoms` textareas are submutable; 1001-char reason disables Confirm, shows the Zod max-length error, "1001 / 1000 characters" counter and "Review the highlighted fields to continue."; fixing it re-enables Confirm; 2001-char symptoms likewise disables Confirm and shows the symptoms error; valid text re-enables. No booking request is sent while invalid.
 - **409 conflict:** submitting the 12:00 conflict slot sends exactly one `POST /api/v1/appointments` with body keys `["reasonForVisit","slotId","symptoms"]`, the exact slot id, bearer token `Bearer mock-patient-token`, no doctor/patient id or fee; response 409 shows the warning "That time slot is no longer available", refreshes the availability sweep, clears date/time selection, disables Confirm, preserves typed reason/symptoms, and after refresh `2027-01-03` shows 2 available slots with 12:00 no longer listed.
-- **201 success:** booking the 09:00 slot creates the real appointment (`status: pending`, `paymentStatus: unpaid`, backend-derived patient id, clinic, slot fee 800, reason/symptoms); confirmation shows "Appointment booked successfully", the real id `00000000000000000000c001`, doctor/specialty, date, time, mode, `BDT 800`, clinic + address, `Pending` and `Unpaid` badges, the "No payment was collected on this page … Unpaid" note, **View My Appointments** → `/patient/dashboard` and **Back to doctor profile** → `/doctors/<id>`; booking form is gone; exactly one POST per attempt (2 total: 1 conflict + 1 success).
+- **201 success:** booking the 09:00 slot creates the real appointment (`status: pending`, `paymentStatus: unpaid`, backend-derived patient id, clinic, slot fee 800, reason/symptoms); confirmation shows "Appointment booked successfully", the real id `00000000000000000000c001`, doctor/specialty, date, time, mode, `BDT 800`, clinic + address, `Pending` and `Unpaid` badges, the "No payment was collected on this page … Unpaid" note, **View My Appointments** → `/patient/dashboard` (Part 05B; since Part 05C it links to `/patient/appointments`) and **Back to doctor profile** → `/doctors/<id>`; booking form is gone; exactly one POST per attempt (2 total: 1 conflict + 1 success).
 - **Return visit:** **Back to doctor profile** navigates client-side keeping the session; **Book Appointment** as the signed-in patient navigates straight to the booking page and starts fresh (no stale confirmation, no old date/slot/text, Confirm disabled) — this caught and fixed a real bug where Next's preserved hidden route state re-showed the previous confirmation.
 - **Backend validation error:** `POST` returning `400` with an `INVALID_TEXT` field detail shows the destructive "Please review your booking details" alert and inline field message, keeps the user on the booking form with the slot selected, allows retry, and creates no appointment.
 - **Session expiry:** `401` on booking redirects to `/login?next=%2Fpatient%2Fbook-appointment%2F<id>` with the "Your session has expired" message, no booking form and no appointment created.
@@ -269,7 +271,7 @@ Verified checks:
 ## 13. Remaining backend dependencies and follow-ups
 
 - **Phone number:** backend `User` has no phone field; the form shows "Not on file" and explains why. A phone field requires a backend contract change; nothing is invented or sent.
-- **My Appointments page:** `/patient/appointments` does not exist yet (sidebar item is "Soon"), so **View My Appointments** goes to `/patient/dashboard`, which already lists the patient's real upcoming/recent appointments. A dedicated list route would replace that link.
+- **My Appointments pages:** implemented in Part 05C at `/patient/appointments` and `/patient/appointments/[id]` (see [`patient-appointments.md`](patient-appointments.md)); **View My Appointments** on the confirmation screen now links to `/patient/appointments`.
 - **Payments:** no payment initiation/processing is implemented; appointments are created with the backend's real `unpaid` status. A payment flow (e.g. SSLCommerz) is a separate future feature.
 - **Availability source:** there is no backend "available dates" endpoint, so the page sweeps all upcoming slots (max 20 pages × 50 = 1,000; incomplete sweeps show a partial-list caption and dates beyond the cap are not offered). A date-summary endpoint or a backend date filter would be more efficient for very large schedules.
 - **Session persistence / refresh:** the session remains memory-only; after a 401 the patient signs in again and the booking page starts fresh (form/selection are not restored). HttpOnly cookies + refresh tokens are backend dependencies.

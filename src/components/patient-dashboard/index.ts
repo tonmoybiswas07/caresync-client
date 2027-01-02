@@ -1,7 +1,3 @@
-export {
-  AppointmentDetailsDialog,
-  type AppointmentDetailsDialogProps,
-} from "./appointment-details-dialog";
 export { DashboardSkeleton } from "./dashboard-skeleton";
 export { PatientDashboard } from "./patient-dashboard";
 export {

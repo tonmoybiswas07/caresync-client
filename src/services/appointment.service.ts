@@ -6,6 +6,7 @@ import {
   type AppointmentRecord,
   type AppointmentStatus,
   type BookAppointmentRequest,
+  type CancelAppointmentRequest,
 } from "@/types/appointment";
 
 const APPOINTMENTS_BASE_PATH = "/appointments";
@@ -135,6 +136,96 @@ export async function bookAppointment(
       message:
         "CareSync returned an unexpected booking response. Check My Appointments before trying again.",
       code: "INVALID_BOOKING_RESPONSE",
+      kind: "server",
+      isRetryable: true,
+    });
+  }
+
+  return appointment;
+}
+
+/**
+ * `GET /api/v1/appointments/:id` — one appointment owned by the authenticated
+ * patient (the backend also allows operators/admins, and returns `404` for a
+ * missing appointment and `403` when a patient requests another patient's
+ * appointment).
+ *
+ * Sent through the shared API client with the bearer token attached, so a
+ * `401` clears the session and triggers the session-expired flow. A 2xx
+ * envelope without an appointment is treated as an invalid response.
+ */
+export async function getAppointmentById(
+  appointmentId: string,
+  signal?: AbortSignal,
+): Promise<AppointmentRecord> {
+  const response = await apiRequest<{ appointment: AppointmentRecord }>({
+    method: "GET",
+    url: `${APPOINTMENTS_BASE_PATH}/${encodeURIComponent(appointmentId)}`,
+    signal,
+  });
+
+  const appointment = response.data?.appointment;
+  if (
+    !appointment ||
+    typeof appointment.id !== "string" ||
+    appointment.id.length === 0 ||
+    appointment.id.toLowerCase() !== appointmentId.toLowerCase()
+  ) {
+    throw new ApiError({
+      message: "CareSync returned an unexpected appointment response. Please try again.",
+      code: "INVALID_APPOINTMENT_RESPONSE",
+      kind: "server",
+      isRetryable: true,
+    });
+  }
+
+  return appointment;
+}
+
+/**
+ * `PATCH /api/v1/appointments/:id/cancel` — asks the backend to cancel one
+ * appointment. Ownership and status eligibility are enforced by the backend.
+ *
+ * - The request body is rebuilt from an allow-list: only a non-empty, trimmed
+ *   `cancellationReason` is sent; otherwise the body is `{}` (the backend
+ *   stores `null`). A status is never sent.
+ * - Resolves with the updated appointment **only** when the backend confirms
+ *   the cancellation (HTTP 200 with `data.appointment.status === "cancelled"`).
+ *   Every other outcome — rejection, network failure, timeout, or a 2xx body
+ *   that does not show a cancelled appointment — throws a normalized
+ *   `ApiError` (`INVALID_CANCELLATION_RESPONSE` for the malformed 2xx case) so
+ *   the UI never shows success before the backend confirms it.
+ */
+export async function cancelAppointment(
+  appointmentId: string,
+  payload: CancelAppointmentRequest = {},
+  signal?: AbortSignal,
+): Promise<AppointmentRecord> {
+  const body: CancelAppointmentRequest = {};
+  const cancellationReason = payload.cancellationReason?.trim();
+  if (cancellationReason) {
+    body.cancellationReason = cancellationReason;
+  }
+
+  const response = await apiRequest<{ appointment: AppointmentRecord }>({
+    method: "PATCH",
+    url: `${APPOINTMENTS_BASE_PATH}/${encodeURIComponent(appointmentId)}/cancel`,
+    data: body,
+    signal,
+  });
+
+  const appointment = response.data?.appointment;
+  if (
+    !appointment ||
+    typeof appointment.id !== "string" ||
+    appointment.id.length === 0 ||
+    appointment.id.toLowerCase() !== appointmentId.toLowerCase() ||
+    appointment.status !== "cancelled"
+  ) {
+    throw new ApiError({
+      message:
+        "CareSync returned an unexpected cancellation response. Refresh this appointment to check its current status.",
+      code: "INVALID_CANCELLATION_RESPONSE",
       kind: "server",
       isRetryable: true,
     });

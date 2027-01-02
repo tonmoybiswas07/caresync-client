@@ -190,7 +190,7 @@ export function BookingConfirmation({
 
         <div className="flex flex-col gap-3 sm:flex-row">
           <Link
-            href={ROUTES.patient.home}
+            href={ROUTES.patient.appointments}
             className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-auto")}
           >
             <CalendarCheck className="size-4" aria-hidden="true" />

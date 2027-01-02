@@ -10,7 +10,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
 import {
   DashboardStatCard,
   type DashboardStatTone,
@@ -22,13 +21,11 @@ import { useAsyncResource, type AsyncResourceStatus } from "@/hooks/use-async-re
 import {
   buildPatientDashboardData,
   type AppointmentStats,
-  type PatientAppointmentView,
   type PatientDashboardData,
 } from "@/lib/patient-dashboard";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
 import { fetchPatientAppointmentRecords } from "@/services/patient-dashboard.service";
-import { AppointmentDetailsDialog } from "./appointment-details-dialog";
 import { DashboardSkeleton } from "./dashboard-skeleton";
 import { PatientProfileSummary } from "./patient-profile-summary";
 import { QuickActions } from "./quick-actions";
@@ -128,9 +125,6 @@ function AppointmentStatsGrid({
 export function PatientDashboard() {
   const { user } = useAuth();
   const { status, data, errorMessage, reload } = useAsyncResource(loadPatientDashboard);
-  const [selectedAppointment, setSelectedAppointment] = useState<PatientAppointmentView | null>(
-    null,
-  );
 
   const patientName = user?.name?.trim() || "Patient";
 
@@ -186,14 +180,12 @@ export function PatientDashboard() {
                 appointments={data?.upcoming ?? []}
                 errorMessage={errorMessage}
                 onRetry={reload}
-                onViewDetails={setSelectedAppointment}
               />
               <RecentAppointments
                 status={status}
                 appointments={data?.recent ?? []}
                 errorMessage={errorMessage}
                 onRetry={reload}
-                onViewDetails={setSelectedAppointment}
               />
             </div>
 
@@ -203,15 +195,6 @@ export function PatientDashboard() {
           </div>
         </>
       )}
-
-      <AppointmentDetailsDialog
-        view={selectedAppointment}
-        onOpenChange={(open) => {
-          if (!open) {
-            setSelectedAppointment(null);
-          }
-        }}
-      />
     </div>
   );
 }

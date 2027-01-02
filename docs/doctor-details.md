@@ -192,7 +192,7 @@ Existing files reused without modification: `components/dashboard/breadcrumbs.ts
 
 ## 11. Remaining dependencies
 
-- **Appointment booking page and flow:** implemented in Part 05B at `/patient/book-appointment/[doctorId]` under the patient `RoleGuard`; see [`docs/appointment-booking.md`](appointment-booking.md). Remaining booking-related gaps (no phone number on `User`, no `/patient/appointments` page, no payment processing, partial availability sweep cap) are listed in that document.
+- **Appointment booking page and flow:** implemented in Part 05B at `/patient/book-appointment/[doctorId]` under the patient `RoleGuard`; see [`docs/appointment-booking.md`](appointment-booking.md). The patient "My Appointments" and appointment details/cancellation pages were added in Part 05C (see [`patient-appointments.md`](patient-appointments.md)); remaining booking-related gaps (no phone number on `User`, no payment processing, partial availability sweep cap) are listed in [`appointment-booking.md`](appointment-booking.md).
 - **Payments:** not part of this stage.
 - **More than 50 availability slots:** the public slots endpoint caps `limit` at 50, so the page shows the next 50 and a count of the remainder. Loading additional pages (page/date filter) is a future enhancement; the backend supports `page` and `date` parameters.
 - **Specialties:** doctor `specialization` is free text; there is no dedicated specialty details endpoint to link to from the profile.

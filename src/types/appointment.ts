@@ -55,6 +55,28 @@ export interface BookAppointmentResponse {
   appointment: AppointmentRecord;
 }
 
+/** `data` payload of `GET /api/v1/appointments/:id` (HTTP 200). */
+export interface GetAppointmentResponse {
+  appointment: AppointmentRecord;
+}
+
+/**
+ * Request body accepted by `PATCH /api/v1/appointments/:id/cancel`
+ * (`validateCancelAppointmentInput` in `appointment.validation.ts`).
+ *
+ * Only `cancellationReason` is allowed (trimmed, max 1000 characters; blank is
+ * treated as `null`). The status is never sent: the backend moves the
+ * appointment to `cancelled` only when its current status allows it.
+ */
+export interface CancelAppointmentRequest {
+  cancellationReason?: string;
+}
+
+/** `data` payload of `PATCH /api/v1/appointments/:id/cancel` (HTTP 200). */
+export interface CancelAppointmentResponse {
+  appointment: AppointmentRecord;
+}
+
 /**
  * Raw appointment record returned by the CareSync API
  * (`SafeAppointment` in `server/src/modules/appointment/appointment.service.ts`).

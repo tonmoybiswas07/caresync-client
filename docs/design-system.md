@@ -176,7 +176,7 @@ Design-system customizations:
 | `PaginationControls` | `page`, `totalPages`, `onPageChange`, `totalItems?`, `pageSize?`, `disabled?` | Clamps out-of-range pages, exposes `aria-current="page"`, collapses to `page / total` on mobile. Also exports `getPaginationItems`. |
 | `ConfirmDialog` | controlled `open`, `onOpenChange`, `title`, `description`, `onConfirm`, `confirmLabel?`, `cancelLabel?`, `tone?: "default" \| "destructive"`, `isLoading?`, `trigger?` | Built on Alert Dialog. Closes only after `onConfirm` resolves; shows pending spinner and blocks dismissal while busy. Replaces `window.confirm()`. |
 | `ApiStatusCard` | `className?` | Existing on-demand `GET /health` probe using the shared API client. |
-| `PortalPlaceholder` | `role: UserRole` | Honest workspace placeholder used by the unimplemented operator/admin workspaces (`/operator`, `/admin`); the patient workspace now renders the real dashboard at `/patient/dashboard`. |
+| `PortalPlaceholder` | `role: UserRole` | Honest workspace placeholder used by the unimplemented operator/admin workspaces (`/operator`, `/admin`); the patient workspace renders the real dashboard at `/patient/dashboard`, booking at `/patient/book-appointment/[doctorId]`, and appointments at `/patient/appointments` and `/patient/appointments/[id]`. |
 
 ### 4.3 Feedback components (`src/components/feedback`)
 
@@ -455,7 +455,7 @@ All paths live in `src/constants/routes.ts` (`ROUTES`):
 | Operator | `/operator`, `/operator/profile`, `/operator/availability`, `/operator/appointments`, `/operator/prescriptions`, `/operator/notifications` |
 | Admin | `/admin`, `/admin/users`, `/admin/operators`, `/admin/doctors`, `/admin/departments`, `/admin/clinics`, `/admin/appointments`, `/admin/payments`, `/admin/notifications` |
 
-Implemented pages today: `/`, `/doctors`, `/doctors/[id]`, `/design-system` (development only), `/login`, `/register`, `/unauthorized`, the patient dashboard (`/patient/dashboard`), and the protected operator/admin workspace roots (`/operator`, `/admin`). `next.config.ts` serves **307 redirects**: `/patient` → `/patient/dashboard`, `/operator/dashboard` → `/operator`, and `/admin/dashboard` → `/admin`. Other workspace paths listed above are defined future destinations: they currently return the styled 404 (they are not yet under the guarded workspace layouts) and are intentionally not linked as working features — the patient dashboard renders its unmatched sidebar and quick-action items as disabled "Coming soon" controls.
+Implemented pages today: `/`, `/doctors`, `/doctors/[id]`, `/design-system` (development only), `/login`, `/register`, `/unauthorized`, the patient dashboard (`/patient/dashboard`), the patient booking flow (`/patient/book-appointment/[doctorId]`), patient "My Appointments" (`/patient/appointments`), appointment details/cancellation (`/patient/appointments/[id]`), and the protected operator/admin workspace roots (`/operator`, `/admin`). `next.config.ts` serves **307 redirects**: `/patient` → `/patient/dashboard`, `/operator/dashboard` → `/operator`, and `/admin/dashboard` → `/admin`. Other workspace paths listed above are defined future destinations: they currently return the styled 404 (they are not yet under the guarded workspace layouts) and are intentionally not linked as working features — the patient dashboard renders its unmatched sidebar items (My Profile, Payments) and Quick Action (My Profile) as disabled "Coming soon" controls.
 
 ### 6.2 Configuration (`src/constants/navigation.ts`)
 
@@ -467,7 +467,7 @@ Implemented pages today: `/`, `/doctors`, `/doctors/[id]`, `/design-system` (dev
 
 | Role | Items (in order) |
 | --- | --- |
-| `patient` | Dashboard (`/patient/dashboard`), Find Doctors (`/doctors`), My Appointments, My Profile, Payments — the last three carry `comingSoon: true` and render as disabled non-link items with an `aria-disabled="true"` attribute and "Soon" pill until those pages exist. The patient sidebar and mobile sheet also render a Logout control (`LogoutButton`). |
+| `patient` | Dashboard (`/patient/dashboard`), Find Doctors (`/doctors`), My Appointments (`/patient/appointments`, a real link since Part 05C and also active for `/patient/appointments/[id]`), My Profile, Payments — the last two carry `comingSoon: true` and render as disabled non-link items with an `aria-disabled="true"` attribute and "Soon" pill until those pages exist. The patient sidebar and mobile sheet also render a Logout control (`LogoutButton`). |
 | `operator` | Dashboard, Doctor Profile, Availability, Appointments, Prescriptions, Notifications |
 | `admin` | Dashboard, Users, Operators, Doctors, Departments, Clinics, Appointments, Payments, Notifications |
 
@@ -509,7 +509,7 @@ Guidelines:
 - Prefer `min-w-0` and `truncate`/`line-clamp-*` on flexible text inside flex/grid items to prevent horizontal overflow.
 - Buttons and inputs are at least 36–40px tall (`sm` 36px, default 40px, `lg` 44px) for touch targets.
 - Avoid fixed widths on cards and forms; use `w-full` with grid/flex constraints.
-- Headless checks at 375, 768, and 1440 verify `scrollWidth === clientWidth` on the preview, home, placeholder workspaces, and 404 pages; the patient dashboard was checked for no horizontal overflow at 390px and 1280px (see [`patient-dashboard.md`](patient-dashboard.md)).
+- Headless checks at 375, 768, and 1440 verify `scrollWidth === clientWidth` on the preview, home, placeholder workspaces, and 404 pages; the patient dashboard was checked for no horizontal overflow at 390px and 1280px (see [`patient-dashboard.md`](patient-dashboard.md)); the patient appointments listing, details page, and cancellation dialog were checked for no horizontal overflow at 390px and 1280px (see [`patient-appointments.md`](patient-appointments.md)).
 
 ---
 

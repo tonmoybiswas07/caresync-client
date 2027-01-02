@@ -35,9 +35,9 @@ const QUICK_ACTIONS: readonly QuickAction[] = [
   },
   {
     label: "My Appointments",
-    description: "Full appointment history and management.",
+    description: "Review upcoming visits, browse history, and cancel appointments.",
     icon: CalendarCheck,
-    comingSoon: true,
+    href: ROUTES.patient.appointments,
   },
   {
     label: "My Profile",

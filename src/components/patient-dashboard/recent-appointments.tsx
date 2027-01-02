@@ -1,4 +1,5 @@
 import { CalendarDays, CalendarX2, Clock, Eye, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { LoadingSkeleton } from "@/components/feedback/loading-skeleton";
@@ -7,9 +8,10 @@ import {
   PaymentStatusBadge,
 } from "@/components/healthcare/appointment-status-badge";
 import { DoctorAvatar } from "@/components/healthcare/doctor-avatar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { APPOINTMENT_PAYMENT_STATUS_META } from "@/constants/appointment";
+import { ROUTES } from "@/constants/routes";
 import { TYPOGRAPHY } from "@/constants/typography";
 import type { AsyncResourceStatus } from "@/hooks/use-async-resource";
 import { formatDate, formatTimeRange } from "@/lib/format";
@@ -21,7 +23,6 @@ export interface RecentAppointmentsProps {
   appointments: readonly PatientAppointmentView[];
   errorMessage: string | null;
   onRetry: () => void;
-  onViewDetails: (view: PatientAppointmentView) => void;
   className?: string;
 }
 
@@ -35,7 +36,6 @@ export function RecentAppointments({
   appointments,
   errorMessage,
   onRetry,
-  onViewDetails,
   className,
 }: RecentAppointmentsProps) {
   return (
@@ -154,17 +154,17 @@ export function RecentAppointments({
                     </div>
                   </div>
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onViewDetails(view)}
-                    className="self-start sm:self-center"
+                  <Link
+                    href={ROUTES.patient.appointmentDetails(appointment.id)}
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "self-start sm:self-center",
+                    )}
                     aria-label={`View details for appointment with ${doctorLabel}`}
                   >
                     <Eye className="size-4" aria-hidden="true" />
                     View Details
-                  </Button>
+                  </Link>
                 </li>
               );
             })}

@@ -132,12 +132,7 @@ export const DASHBOARD_NAVIGATION: Record<UserRole, readonly NavItem[]> = {
   patient: [
     { label: "Dashboard", href: ROUTES.patient.home, icon: LayoutDashboard, exact: true },
     { label: "Find Doctors", href: ROUTES.doctors, icon: Stethoscope },
-    {
-      label: "My Appointments",
-      href: ROUTES.patient.appointments,
-      icon: CalendarCheck,
-      comingSoon: true,
-    },
+    { label: "My Appointments", href: ROUTES.patient.appointments, icon: CalendarCheck },
     {
       label: "My Profile",
       href: ROUTES.patient.profile,
